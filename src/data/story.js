@@ -215,3 +215,39 @@ export const STORIES = {
     ],
   },
 };
+
+// Bank komentar singkat Pak Tono di dalam game (nada makin hangat seiring level naik).
+export const TONO_COMMENTS = {
+  correct: {
+    early: ['Bagus, Nak!', 'Tepat sekali.', 'Pertahankan!'],
+    mid: ['Bagus, Nak! Langkahmu makin mantap.', 'Tepat sekali, {player}!', 'Pertahankan semangat belajarmu!'],
+    late: ['Luar biasa, {player}! Cahaya kota makin dekat!', 'Tepat sekali, Nak! Bapak bangga padamu.', 'Pertahankan! Kamu benar-benar siap menyalakan kota!'],
+  },
+  combo: {
+    early: ['Kamu makin cepat!', 'Hebat, jangan putus!'],
+    mid: ['Kamu makin cepat, {player}!', 'Hebat, jangan putus ritmemu!'],
+    late: ['Kamu makin cepat! Seperti Bapak waktu muda dulu!', 'Hebat, jangan putus, Nak! Terus bersinar!'],
+  },
+  wrong: {
+    early: ['Tidak apa-apa, coba lagi.', 'Pelajari lagi bagian itu ya.'],
+    mid: ['Tidak apa-apa, {player}, coba lagi pelan-pelan.', 'Pelajari lagi bagian itu ya, Nak.'],
+    late: ['Tidak apa-apa, Nak. Bapak dulu juga sering keliru saat belajar.', 'Pelajari lagi bagian itu ya—kita terus melangkah bersama!'],
+  },
+  lowLives: {
+    early: ['Tarik napas, fokus.', 'Tenang dulu, fokus pada soalnya!'],
+    mid: ['Tarik napas, fokus, {player}. Kamu masih bisa!', 'Jangan panik, Nak. Fokus satu soal demi satu soal.'],
+    late: ['Tarik napas, fokus, {player}. Bapak percaya penuh padamu!', 'Tenangkan hatimu, Nak. Fokus—cahaya terakhir tinggal selangkah lagi!'],
+  },
+};
+
+export function pickTonoComment(category, levelNum = 1, playerName = 'Nak', lastText = '') {
+  const bank = TONO_COMMENTS[category];
+  if (!bank) return '';
+  const tier = levelNum >= 5 ? 'late' : levelNum >= 3 ? 'mid' : 'early';
+  const list = bank[tier] || bank.early;
+  const formatted = list.map((s) => s.replace(/\{player\}/g, playerName));
+  const candidates = formatted.filter((s) => s !== lastText);
+  const pool = candidates.length > 0 ? candidates : formatted;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+

@@ -3,6 +3,7 @@ import { W, H, COLOR, LEVELS, QUIZ_TIME, MAX_LIVES, hex } from '../config.js';
 import { text, button } from '../ui/UI.js';
 import { Sfx } from '../audio/Sfx.js';
 import { Storage } from '../systems/Storage.js';
+import { pickTonoComment } from '../data/story.js';
 import QuizManager from '../systems/QuizManager.js';
 import ChaseSystem from '../systems/ChaseSystem.js';
 import RoadWorld, { CX, laneW, lineY, scaleAt, laneX } from '../systems/RoadWorld.js';
@@ -23,6 +24,11 @@ export default class GameScene extends Phaser.Scene {
     this.score = 0; this.lives = MAX_LIVES; this.lane = 1; this.elapsed = 0;
     this.timeLeft = this.quizTime; this.state = 'idle'; this.current = null; this.laneOffset = 0;
     this.combo = 0;
+    this.lastCommentQ = -99;
+    this.lastCommentText = '';
+    this.shownLowLifeComment = false;
+    this.shownDangerComment = false;
+    this.tonoTimer = null;
 
     this.teacherSide = 0.72;
     this.world = new RoadWorld(this, this.cfg);
@@ -73,6 +79,7 @@ export default class GameScene extends Phaser.Scene {
     });
 
     this.events.once('shutdown', () => {
+      if (this.tonoTimer) this.tonoTimer.remove();
       kb.off('keydown');
       kb.off('keydown-ESC');
     });
@@ -105,7 +112,71 @@ export default class GameScene extends Phaser.Scene {
     // Vignette bahaya merah
     this.vignette = this.add.graphics().setDepth(19).setAlpha(0);
     this.vignette.lineStyle(18, COLOR.red, 1).strokeRect(6, 6, 868, 708);
+    this.buildTonoBubble();
     this.refreshHud();
+  }
+
+  buildTonoBubble() {
+    this.tonoBubble = this.add.container(668, 134).setDepth(22).setAlpha(0);
+    this.tonoBg = this.add.graphics();
+    const who = this.cfg.number >= 5 ? '👨‍🏫 PAK TONO' : '📻 RADIO PAK TONO';
+    this.tonoTagT = text(this, 0, -18, who, 13, hex(COLOR.yellow)).setOrigin(0.5);
+    this.tonoMsgT = text(this, 0, 8, '', 16, '#ffffff', {
+      wordWrap: { width: 356 },
+      align: 'center',
+      lineSpacing: 3,
+    }).setOrigin(0.5);
+    this.tonoBubble.add([this.tonoBg, this.tonoTagT, this.tonoMsgT]);
+  }
+
+  showTonoComment(category, force = false) {
+    if (this.state === 'ending') return;
+    const qNum = this.current ? this.current.number : 0;
+    if (!force && qNum - this.lastCommentQ < 2) return;
+
+    const msg = pickTonoComment(category, this.cfg.number, Storage.getPlayerName(), this.lastCommentText);
+    if (!msg) return;
+
+    this.lastCommentQ = qNum;
+    this.lastCommentText = msg;
+
+    const borderColors = {
+      combo: COLOR.yellow,
+      correct: COLOR.green,
+      wrong: COLOR.sky,
+      lowLives: COLOR.red,
+    };
+    const bCol = borderColors[category] || COLOR.sky;
+
+    this.tonoMsgT.setText(`"${msg}"`);
+    const bw = 392, bh = 78;
+    this.tonoBg.clear();
+    this.tonoBg.fillStyle(COLOR.navy, 0.94).fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 14);
+    this.tonoBg.lineStyle(2.5, bCol, 0.95).strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 14);
+    // Segitiga kecil penunjuk arah
+    this.tonoBg.fillStyle(COLOR.navy, 0.94).fillTriangle(-12, bh / 2 - 1, 12, bh / 2 - 1, 0, bh / 2 + 10);
+    this.tonoBg.lineStyle(2, bCol, 0.95).lineBetween(-12, bh / 2, 0, bh / 2 + 10).lineBetween(12, bh / 2, 0, bh / 2 + 10);
+
+    this.tweens.killTweensOf(this.tonoBubble);
+    this.tonoBubble.setScale(0.88).setAlpha(0);
+    this.tweens.add({
+      targets: this.tonoBubble,
+      alpha: 1,
+      scale: 1,
+      duration: 240,
+      ease: 'Back.easeOut',
+    });
+
+    if (this.tonoTimer) this.tonoTimer.remove();
+    this.tonoTimer = this.time.delayedCall(3000, () => {
+      if (!this.tonoBubble || !this.scene.isActive()) return;
+      this.tweens.add({
+        targets: this.tonoBubble,
+        alpha: 0,
+        duration: 320,
+        ease: 'Quad.easeIn',
+      });
+    });
   }
 
   buildQuizPanel() {
@@ -261,6 +332,16 @@ export default class GameScene extends Phaser.Scene {
     this.refreshHud();
     if (this.lives <= 0) return this.finish('lives');
     if (this.quiz.done) return this.finish('win', 1600);
+
+    if (ok) {
+      this.showTonoComment(this.combo >= 3 ? 'combo' : 'correct');
+    } else if (this.lives === 1 && !this.shownLowLifeComment) {
+      this.shownLowLifeComment = true;
+      this.showTonoComment('lowLives', true);
+    } else {
+      this.showTonoComment('wrong');
+    }
+
     this.time.delayedCall(1500, () => { if (this.state === 'feedback') this.nextQuestion(); });
   }
 
@@ -283,6 +364,7 @@ export default class GameScene extends Phaser.Scene {
   finish(reason, delay = 1300) {
     if (this.state === 'ending') return;
     this.state = 'ending';
+    if (this.tonoTimer) this.tonoTimer.remove();
     Sfx.stopBgm();
     this.chase.stop();
     this.btns.forEach((b) => b.lock());
@@ -440,6 +522,12 @@ export default class GameScene extends Phaser.Scene {
 
     // Efek vignette deg-degan saat Pak Tono dekat
     this.vignette.setAlpha(this.chase.danger ? 0.35 + 0.3 * Math.abs(Math.sin(this.time.now / 120)) : 0);
+    if (this.chase.danger && !this.shownDangerComment && this.state === 'asking') {
+      this.shownDangerComment = true;
+      this.showTonoComment('lowLives');
+    } else if (this.chase.dist >= 45) {
+      this.shownDangerComment = false;
+    }
 
     if (this.chase.caught) this.finish('caught', 1100);
   }
