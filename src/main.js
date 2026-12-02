@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import './styles/main.css';
 import { W, H } from './config.js';
+import SplashScene from './scenes/SplashScene.js';
 import MenuScene from './scenes/MenuScene.js';
 import LevelScene from './scenes/LevelScene.js';
 import SettingsScene from './scenes/SettingsScene.js';
@@ -17,5 +18,5 @@ new Phaser.Game({
   height: H,
   backgroundColor: '#0b1f4d',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [MenuScene, LevelScene, SettingsScene, AboutScene, GameScene, PauseScene, GameOverScene, VictoryScene],
+  scene: [SplashScene, MenuScene, LevelScene, SettingsScene, AboutScene, GameScene, PauseScene, GameOverScene, VictoryScene],
 });

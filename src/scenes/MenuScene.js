@@ -12,6 +12,7 @@ export default class MenuScene extends Phaser.Scene {
   constructor() { super('MenuScene'); }
   create() {
     this.isModalOpen = false;
+    this.cameras.main.fadeIn(300, 7, 20, 47);
     drawCityBackdrop(this);
 
     // Partikel kunang-kunang / debu bercahaya di udara
