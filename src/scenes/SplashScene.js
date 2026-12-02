@@ -67,12 +67,22 @@ export default class SplashScene extends Phaser.Scene {
       ease: 'Quad.easeOut',
     });
 
-    // 2. Judul MIND RUSH dengan efek slam masuk dari kiri & kanan
-    const sh1 = { shadow: { offsetX: 0, offsetY: 0, color: hex(COLOR.royal), blur: 24, fill: true } };
-    const sh2 = { shadow: { offsetX: 0, offsetY: 0, color: hex(COLOR.yellow), blur: 26, fill: true } };
+    // 2. Judul MIND RUSH bergaya arcade dinamis (italic + outline tebal + glow)
+    const sh1 = { shadow: { offsetX: 0, offsetY: 4, color: hex(COLOR.royal), blur: 22, fill: true } };
+    const sh2 = { shadow: { offsetX: 0, offsetY: 4, color: hex(COLOR.yellow), blur: 24, fill: true } };
 
-    this.tMind = text(this, -260, 158, 'MIND', 118, '#ffffff', sh1).setDepth(10);
-    this.tRush = text(this, W + 260, 262, 'RUSH', 118, hex(COLOR.yellow), sh2).setDepth(10);
+    this.tMind = text(this, -260, 152, 'MIND', 112, '#e0f2fe', {
+      fontStyle: 'bold italic',
+      stroke: '#07142f',
+      strokeThickness: 12,
+      ...sh1,
+    }).setDepth(10).setAngle(-2);
+    this.tRush = text(this, W + 260, 256, 'RUSH', 112, hex(COLOR.yellow), {
+      fontStyle: 'bold italic',
+      stroke: '#07142f',
+      strokeThickness: 12,
+      ...sh2,
+    }).setDepth(10).setAngle(-2);
 
     this.tweens.add({
       targets: this.tMind,

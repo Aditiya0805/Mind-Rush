@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { W, H, COLOR, LEVELS, QUIZ_TIME, MAX_LIVES, hex } from '../config.js';
-import { text, button } from '../ui/UI.js';
+import { text, button, glassCard } from '../ui/UI.js';
 import { Sfx } from '../audio/Sfx.js';
 import { Storage } from '../systems/Storage.js';
 import { pickTonoComment } from '../data/story.js';
@@ -29,7 +29,7 @@ export default class GameScene extends Phaser.Scene {
     this.currentQuizMax = this.quizTime;
     this.quiz = new QuizManager(this.levelKey);
     this.chase = new ChaseSystem(this.cfg);
-    this.score = 0; this.lives = MAX_LIVES; this.lane = 1; this.elapsed = 0;
+    this.score = 0; this.displayScore = 0; this.lives = MAX_LIVES; this.lane = 1; this.elapsed = 0;
     this.timeLeft = this.quizTime; this.state = 'idle'; this.current = null; this.laneOffset = 0;
     this.combo = 0;
     this.lastCommentQ = -99;
@@ -121,22 +121,28 @@ export default class GameScene extends Phaser.Scene {
 
   // ---------- UI & HUD ----------
   buildHud() {
-    const g = this.add.graphics().setDepth(20);
-    // Background glassmorphism HUD
-    g.fillStyle(COLOR.navy, 0.92).fillRoundedRect(16, 12, 440, 185, 18);
-    g.lineStyle(2.5, COLOR.sky, 0.95).strokeRoundedRect(16, 12, 440, 185, 18);
-    g.fillStyle(0x1d4ed8, 0.25).fillRoundedRect(20, 16, 432, 48, 12);
+    glassCard(this, 16, 12, 440, 185, { radius: 20, alpha: 0.84, border: 0x7dd3fc, borderAlpha: 0.65 }).setDepth(20);
+    const bar = this.add.graphics().setDepth(20);
+    bar.fillStyle(0x0ea5e9, 0.16).fillRoundedRect(24, 18, 424, 46, 13);
 
-    this.scoreT = text(this, 36, 26, 'SKOR 0', 30, '#ffffff', {}, [0, 0]).setDepth(21);
-    this.comboT = text(this, 230, 28, '', 20, hex(COLOR.yellow), {}, [0, 0]).setDepth(21);
-    text(this, 436, 36, this.cfg.label, 20, hex(COLOR.yellow), {}, [1, 0]).setDepth(21);
+    this.scoreT = text(this, 36, 41, 'SKOR 0', 29, '#ffffff', {}, [0, 0.5]).setDepth(21);
+    this.comboT = text(this, 224, 41, '', 19, hex(COLOR.yellow), {}, [0, 0.5]).setDepth(21);
+    text(this, 434, 41, this.cfg.label, 19, hex(COLOR.yellow), {}, [1, 0.5]).setDepth(21);
 
     this.heartG = this.add.graphics().setDepth(21);
     this.distT = text(this, 36, 118, 'Jarak Pak Tono: 80 m', 17, hex(COLOR.sky), {}, [0, 0]).setDepth(21);
     this.radarG = this.add.graphics().setDepth(21);
 
-    this.flipBtn = button(this, 768, 44, 56, 56, '🔄', () => this.toggleCharacterFacing(), { size: 22, fill: COLOR.navy }).setDepth(21);
-    this.pauseBtn = button(this, 836, 44, 56, 56, 'II', () => this.pauseGame(), { size: 24, fill: COLOR.navy }).setDepth(21);
+    this.flipBtn = button(this, 768, 44, 54, 54, '🔄', () => this.toggleCharacterFacing(), {
+      variant: 'glass',
+      size: 20,
+      radius: 18,
+    }).setDepth(21);
+    this.pauseBtn = button(this, 836, 44, 54, 54, 'II', () => this.pauseGame(), {
+      variant: 'glass',
+      size: 22,
+      radius: 18,
+    }).setDepth(21);
 
     // Vignette bahaya merah
     this.vignette = this.add.graphics().setDepth(19).setAlpha(0);
@@ -176,10 +182,14 @@ export default class GameScene extends Phaser.Scene {
       const { bg, cntT, lblT, w, h } = slot;
 
       bg.clear();
-      bg.fillStyle(active ? p.color : COLOR.navy, count > 0 || active ? 0.92 : 0.65)
-        .fillRoundedRect(-w / 2, -h / 2, w, h, 12);
-      bg.lineStyle(2, active ? COLOR.yellow : count > 0 ? p.color : 0x334155, 0.95)
-        .strokeRoundedRect(-w / 2, -h / 2, w, h, 12);
+      bg.fillStyle(0x020617, 0.35).fillRoundedRect(-w / 2 + 2, -h / 2 + 4, w, h, 14);
+      bg.fillStyle(active ? p.color : 0x102046, count > 0 || active ? 0.86 : 0.52)
+        .fillRoundedRect(-w / 2, -h / 2, w, h, 14);
+      if (count > 0 || active) {
+        bg.fillStyle(0xffffff, 0.13).fillRoundedRect(-w / 2 + 3, -h / 2 + 2, w - 6, 18, 10);
+      }
+      bg.lineStyle(1.8, active ? COLOR.yellow : count > 0 ? p.color : 0x475569, count > 0 || active ? 0.92 : 0.45)
+        .strokeRoundedRect(-w / 2, -h / 2, w, h, 14);
 
       cntT.setText(`x${count}`).setColor(count > 0 ? hex(COLOR.yellow) : '#64748b');
       lblT.setAlpha(count > 0 || active ? 1 : 0.45);
@@ -316,32 +326,42 @@ export default class GameScene extends Phaser.Scene {
 
   buildQuizPanel() {
     const x0 = 880;
-    // Panel Kuis Cyber Navy
+    // Panel Kuis Kaca Modern
     const pG = this.add.graphics().setDepth(20);
-    pG.fillStyle(COLOR.navy, 0.96).fillRect(x0, 0, 400, H);
-    pG.fillStyle(COLOR.ink, 0.5).fillRect(x0, 0, 400, 95);
-    pG.lineStyle(4, COLOR.yellow, 1).lineBetween(x0 + 2, 0, x0 + 2, H);
+    pG.fillStyle(0x081638, 0.96).fillRect(x0, 0, 400, H);
+    pG.fillStyle(COLOR.ink, 0.62).fillRect(x0, 0, 400, 95);
+    pG.lineStyle(3, 0x38bdf8, 0.85).lineBetween(x0 + 2, 0, x0 + 2, H);
 
     this.qNumT = text(this, x0 + 30, 24, '', 20, hex(COLOR.sky), {}, [0, 0]).setDepth(21);
     this.timeT = text(this, x0 + 374, 20, '15', 34, '#ffffff', {}, [1, 0]).setDepth(21);
     this.timeG = this.add.graphics().setDepth(21);
 
-    // Kotak teks pertanyaan
-    this.qBoxG = this.add.graphics().setDepth(20);
-    this.qBoxG.fillStyle(0x0f2a63, 0.65).fillRoundedRect(x0 + 20, 96, 360, 160, 14);
-    this.qBoxG.lineStyle(2, 0x38bdf8, 0.7).strokeRoundedRect(x0 + 20, 96, 360, 160, 14);
+    // Kotak teks pertanyaan kaca buram
+    glassCard(this, x0 + 20, 96, 360, 160, {
+      radius: 18,
+      fill: 0x0f2759,
+      alpha: 0.78,
+      border: 0x7dd3fc,
+      borderAlpha: 0.6,
+    }).setDepth(20);
 
-    this.qT = text(this, x0 + 34, 110, '', 22, '#ffffff', { wordWrap: { width: 332 }, lineSpacing: 5 }, [0, 0]).setDepth(21);
-    this.qHintT = text(this, x0 + 200, 276, '⌨ Tekan A, B, C, D atau 1 - 4 di keyboard', 15, hex(COLOR.sky), {}, [0.5, 0.5]).setDepth(21);
+    this.qT = text(this, x0 + 36, 112, '', 22, '#ffffff', { wordWrap: { width: 328 }, lineSpacing: 5 }, [0, 0]).setDepth(21);
+    this.qHintT = text(this, x0 + 200, 276, '⌨ Tekan A, B, C, D atau 1 - 4 di keyboard', 14, hex(COLOR.sky), {}, [0.5, 0.5]).setDepth(21);
 
-    this.btns = [0, 1, 2, 3].map((i) => button(this, x0 + 200, 336 + i * 88, 356, 76, '', () => this.answer(i), { size: 19 }).setDepth(21));
-    this.fbT = text(this, x0 + 200, H - 34, '', 22, '#ffffff', { wordWrap: { width: 360 }, align: 'center' }).setDepth(21);
+    this.btns = [0, 1, 2, 3].map((i) => button(this, x0 + 200, 336 + i * 88, 356, 74, '', () => this.answer(i), {
+      variant: 'glass',
+      size: 19,
+      radius: 18,
+    }).setDepth(21));
+    this.fbT = text(this, x0 + 200, H - 34, '', 21, '#ffffff', { wordWrap: { width: 360 }, align: 'center' }).setDepth(21);
   }
 
   refreshHud() {
-    this.scoreT.setText(`SKOR ${this.score}`);
     if (this.combo >= 2) {
       this.comboT.setText(`🔥 COMBO x${this.combo}`);
+      this.tweens.killTweensOf(this.comboT);
+      this.comboT.setScale(1.22);
+      this.tweens.add({ targets: this.comboT, scale: 1, duration: 220, ease: 'Back.easeOut' });
     } else {
       this.comboT.setText('');
     }
@@ -443,7 +463,8 @@ export default class GameScene extends Phaser.Scene {
     }
 
     this.timeLeft = this.currentQuizMax;
-    this.qT.setText(q.text);
+    this.qT.setText(q.text).setAlpha(0);
+    this.tweens.add({ targets: this.qT, alpha: 1, duration: 180 });
     this.fbT.setText('');
   }
 
@@ -699,6 +720,12 @@ export default class GameScene extends Phaser.Scene {
       }
     });
     this.particles = this.particles.filter((p) => p.alpha > 0);
+
+    // Animasi angka skor naik halus
+    if (this.displayScore < this.score) {
+      this.displayScore = Math.min(this.score, this.displayScore + Math.max(1, Math.ceil((this.score - this.displayScore) * Math.min(1, dt * 12))));
+      this.scoreT.setText(`SKOR ${this.displayScore}`);
+    }
 
     // Timer kuis countdown (jeda saat Freeze aktif)
     if (this.state === 'asking' && this.freezeLeft <= 0) {

@@ -1,70 +1,105 @@
 import { W, H, COLOR } from '../config.js';
 
-// Latar siluet kota megah untuk menu dan layar transisi
+// Latar siluet kota malam yang atmosferik dengan cahaya senja di cakrawala & bintang berkedip.
 export function drawCityBackdrop(scene) {
   const g = scene.add.graphics().setDepth(-10);
 
-  // 1. Langit malam berbintang & gradasi cakrawala
-  const skyTones = [0x07142f, 0x0b1f4d, 0x143a86, 0x1d4ed8, 0x2563eb];
-  const sh = 480 / skyTones.length;
+  // 1. Langit malam gradasi mendalam
+  const skyTones = [0x050e26, 0x09193e, 0x0f275c, 0x163578, 0x224694];
+  const sh = 460 / skyTones.length;
   skyTones.forEach((col, idx) => {
     g.fillStyle(col, 1).fillRect(0, idx * sh, W, sh + 2);
   });
 
+  // 2. Cahaya senja lembut (ungu-jingga-biru) di balik cakrawala kota
+  g.fillStyle(0x6d28d9, 0.22).fillEllipse(W * 0.48, 430, 1100, 260);
+  g.fillStyle(0xd97706, 0.18).fillEllipse(W * 0.44, 465, 860, 170);
+  g.fillStyle(0x38bdf8, 0.14).fillEllipse(W * 0.62, 420, 720, 220);
+
   // Bintang-bintang di langit malam
   let seed = 42;
   const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  for (let i = 0; i < 65; i++) {
-    const sx = rnd() * W, sy = rnd() * 260;
-    const r = rnd() > 0.8 ? 2 : 1.2;
-    g.fillStyle(0xffffff, 0.4 + rnd() * 0.55).fillCircle(sx, sy, r);
+  const twinkleStars = [];
+  for (let i = 0; i < 75; i++) {
+    const sx = rnd() * W, sy = rnd() * 270;
+    const r = rnd() > 0.82 ? 2.1 : 1.1;
+    if (i % 5 === 0) {
+      twinkleStars.push({ x: sx, y: sy, r: r + 0.4, phase: rnd() * Math.PI * 2 });
+    } else {
+      g.fillStyle(0xffffff, 0.3 + rnd() * 0.55).fillCircle(sx, sy, r);
+    }
   }
 
-  // Bulan sabit lembut
-  g.fillStyle(0xfef08a, 0.85).fillCircle(1120, 110, 38);
-  g.fillStyle(0x0b1f4d, 1).fillCircle(1134, 102, 34);
+  // Bulan sabit dengan halo pendar lembut
+  g.fillStyle(0xfef08a, 0.12).fillCircle(1090, 165, 92);
+  g.fillStyle(0xfef08a, 0.25).fillCircle(1090, 165, 58);
+  g.fillStyle(0xfef08a, 0.92).fillCircle(1090, 165, 36);
+  g.fillStyle(0x0c1e4a, 1).fillCircle(1104, 157, 32);
 
-  // 2. Siluet Gedung Jauh (Dark Navy)
-  g.fillStyle(0x0a193d, 0.75);
+  // 3. Siluet Gedung Jauh (Kabut Biru Lembut)
+  const farTones = [0x1c3570, 0x234188, 0x2c4e9e];
   for (let x = -20; x < W; ) {
-    const w = 70 + rnd() * 80, h = 180 + rnd() * 260;
-    g.fillRect(x, 620 - h, w, h);
-    x += w + 6;
+    const w = 65 + rnd() * 85, h = 190 + rnd() * 260;
+    g.fillStyle(farTones[Math.floor(rnd() * farTones.length)], 0.68).fillRect(x, 625 - h, w, h);
+    x += w + 4;
   }
 
-  // 3. Siluet Gedung Tengah dengan Jendela Menyala
-  const tones = [0x10306f, 0x143a86, 0x1b449c];
+  // Kabut cahaya di dasar cakrawala kota
+  g.fillStyle(0x60a5fa, 0.16).fillRect(0, 480, W, 145);
+
+  // 4. Siluet Gedung Dekat dengan Jendela Menyala Hangat
+  const nearTones = [0x09183a, 0x0d214e, 0x112a61];
   for (let x = -10; x < W; ) {
-    const w = 85 + rnd() * 95, h = 140 + rnd() * 240;
-    g.fillStyle(tones[Math.floor(rnd() * tones.length)], 0.95).fillRect(x, 620 - h, w, h);
+    const w = 80 + rnd() * 96, h = 135 + rnd() * 245;
+    g.fillStyle(nearTones[Math.floor(rnd() * nearTones.length)], 0.96).fillRect(x, 625 - h, w, h);
+    g.lineStyle(1, 0x38bdf8, 0.15).strokeRect(x, 625 - h, w, h);
 
     // Lampu jendela
-    for (let wy = 620 - h + 18; wy < 605; wy += 28) {
-      for (let wx = x + 12; wx < x + w - 16; wx += 24) {
-        if (rnd() > 0.65) {
-          const isWarm = rnd() > 0.3;
-          g.fillStyle(isWarm ? COLOR.yellow : COLOR.sky, 0.85).fillRect(wx, wy, 11, 14);
+    for (let wy = 625 - h + 18; wy < 608; wy += 26) {
+      for (let wx = x + 12; wx < x + w - 16; wx += 22) {
+        if (rnd() > 0.62) {
+          const isWarm = rnd() > 0.35;
+          g.fillStyle(isWarm ? COLOR.yellow : COLOR.sky, 0.85).fillRect(wx, wy, 10, 13);
         }
       }
     }
 
-    // Antena atap dengan lampu merah
-    if (rnd() > 0.4) {
-      g.lineStyle(2, 0x64748b).lineBetween(x + w / 2, 620 - h, x + w / 2, 620 - h - 24);
-      g.fillStyle(COLOR.red, 0.95).fillCircle(x + w / 2, 620 - h - 24, 3);
+    // Antena atap dengan lampu sinyal
+    if (rnd() > 0.42) {
+      g.lineStyle(2, 0x64748b, 0.7).lineBetween(x + w / 2, 625 - h, x + w / 2, 625 - h - 24);
+      g.fillStyle(COLOR.red, 0.9).fillCircle(x + w / 2, 625 - h - 24, 2.8);
     }
 
     x += w + 8;
   }
 
-  // 4. Trotoar & Jalan Raya di Bawah
-  g.fillStyle(0x475569).fillRect(0, 616, W, 14);
-  g.fillStyle(0x0f172a).fillRect(0, 630, W, 90);
+  // 5. Trotoar & Jalan Raya Halus di Bawah
+  g.fillStyle(0x334155).fillRect(0, 620, W, 14);
+  g.fillStyle(0x64748b, 0.45).fillRect(0, 620, W, 3);
+  g.fillStyle(0x0b152b).fillRect(0, 634, W, 86);
 
   // Marka jalan putus-putus kuning menyala
-  g.fillStyle(COLOR.yellow, 0.9);
-  for (let x = 30; x < W; x += 110) {
-    g.fillRect(x, 672, 60, 6);
+  g.fillStyle(COLOR.yellow, 0.92);
+  for (let x = 28; x < W; x += 110) {
+    g.fillRoundedRect(x, 676, 58, 7, 3);
+  }
+
+  // Bintang berkedip lembut otomatis di setiap scene
+  if (scene.time && scene.add) {
+    const starG = scene.add.graphics().setDepth(-9);
+    scene.time.addEvent({
+      delay: 120,
+      loop: true,
+      callback: () => {
+        if (!starG.scene) return;
+        const now = scene.time.now / 500;
+        starG.clear();
+        twinkleStars.forEach((s) => {
+          const alpha = 0.25 + 0.65 * Math.abs(Math.sin(now + s.phase));
+          starG.fillStyle(0xffffff, alpha).fillCircle(s.x, s.y, s.r);
+        });
+      },
+    });
   }
 
   return g;

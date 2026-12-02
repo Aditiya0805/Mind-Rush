@@ -7,7 +7,7 @@ const poly = (g, c, pts, a = 1) => {
   g.fillPoints(pts.map(([x, y]) => ({ x, y })), true);
 };
 
-// MC: pelajar pria/wanita, mendukung tampak depan (menghadap kamera) & tampak belakang (menghadap jalan).
+// MC: pelajar pria/wanita, mendukung tampak depan (menghadap pengguna) & tampak belakang (menghadap jalan).
 export default class Student extends Phaser.GameObjects.Container {
   constructor(scene, x, y, nameOrOpts, opts = {}) {
     super(scene, x, y);
@@ -27,14 +27,13 @@ export default class Student extends Phaser.GameObjects.Container {
     this.dustG = scene.add.graphics();
     this.sparkG = scene.add.graphics();
 
-    // 3. Container Karakter (berputar saat salto & naik saat melompat)
-    // Pivot diatur di tengah badan (y = -82)
+    // 3. Container Karakter (berputar saat salto, squash/stretch saat lompat)
     this.charContainer = scene.add.container(0, -82);
     this.g = scene.add.graphics();
     this.charContainer.add(this.g);
 
-    // 4. Name Tag Badge di atas kepala (tetap tegak)
-    this.tag = scene.add.container(0, -188);
+    // 4. Name Tag Badge (gaya kapsul kaca buram modern)
+    this.tag = scene.add.container(0, -196);
     this.tagBg = scene.add.graphics();
     this.tagT = scene.add.text(0, 0, '', {
       fontFamily: FONT,
@@ -54,6 +53,10 @@ export default class Student extends Phaser.GameObjects.Container {
     this.sweating = false;
     this.targetTilt = 0;
     this.currentTilt = 0;
+    this.blinkTimer = 1.5 + Math.random() * 2;
+    this.isBlinking = false;
+    this.squashX = 1;
+    this.squashY = 1;
 
     // Fisika Lompat & Salto
     this.isJumping = false;
@@ -102,13 +105,16 @@ export default class Student extends Phaser.GameObjects.Container {
       this.jumpVy = -500;
       this.jumpY = 0;
       this.flipAngle = 0;
+      this.squashX = 0.84;
+      this.squashY = 1.18;
       this.createJumpDust();
       return 'jump';
     } else if (this.isJumping && !this.isSalto && this.jumpY < -25) {
-      // Double tap di udara: SALTO / FLIP AKROBATIK 360°!
       this.isSalto = true;
       this.jumpVy = -400;
       this.flipAngle = 0;
+      this.squashX = 0.92;
+      this.squashY = 1.1;
       this.createSaltoBurst();
       return 'salto';
     }
@@ -160,18 +166,26 @@ export default class Student extends Phaser.GameObjects.Container {
 
   updateNameTag(glow = false) {
     this.nameGlow = glow;
-    const icon = this.gender === 'female' ? '👧' : '👦';
+    const icon = this.gender === 'female' ? '👧' : '🎓';
     this.tagT.setText(`${icon} ${this.playerName}`);
-    const tw = Math.max(72, this.tagT.width + 22);
-    const borderCol = glow ? COLOR.yellow : (this.gender === 'female' ? 0xf472b6 : COLOR.sky);
+    const tw = Math.max(82, this.tagT.width + 26);
+    const borderCol = glow ? COLOR.yellow : (this.gender === 'female' ? 0xf472b6 : 0x93c5fd);
     this.tagBg.clear();
-    this.tagBg.fillStyle(COLOR.navy, 0.9).fillRoundedRect(-tw / 2, -14, tw, 28, 9);
-    this.tagBg.lineStyle(2.5, borderCol, 0.95).strokeRoundedRect(-tw / 2, -14, tw, 28, 9);
+    this.tagBg.fillStyle(0x020617, 0.35).fillRoundedRect(-tw / 2 + 2, -12, tw, 30, 15);
+    this.tagBg.fillStyle(0x0b1736, 0.82).fillRoundedRect(-tw / 2, -15, tw, 30, 15);
+    this.tagBg.lineStyle(1.8, borderCol, glow ? 0.95 : 0.65).strokeRoundedRect(-tw / 2, -15, tw, 30, 15);
   }
 
   tick(dt, rate = 1) {
     this.t += dt * rate;
     this.flash = Math.max(0, this.flash - dt);
+
+    // Kedipan mata natural
+    this.blinkTimer -= dt;
+    if (this.blinkTimer <= 0) {
+      this.isBlinking = !this.isBlinking;
+      this.blinkTimer = this.isBlinking ? 0.13 : 2.2 + Math.random() * 2.5;
+    }
 
     if (this.isJumping) {
       this.jumpVy += 1150 * dt;
@@ -200,18 +214,25 @@ export default class Student extends Phaser.GameObjects.Container {
         this.isJumping = false;
         this.isSalto = false;
         this.flipAngle = 0;
+        this.squashX = 1.22;
+        this.squashY = 0.8;
         this.createLandDust();
       }
     }
+
+    // Squash & stretch spring kembali ke 1
+    this.squashX += (1 - this.squashX) * Math.min(1, dt * 12);
+    this.squashY += (1 - this.squashY) * Math.min(1, dt * 12);
 
     this.currentTilt += (this.targetTilt - this.currentTilt) * Math.min(1, dt * 10);
     this.targetTilt += (0 - this.targetTilt) * Math.min(1, dt * 6);
 
     this.charContainer.y = -82 + this.jumpY;
     this.charContainer.angle = this.isSalto ? -this.flipAngle : this.currentTilt;
+    this.charContainer.setScale(this.squashX, this.squashY);
 
     const ph = this.t * 11, a = Math.sin(ph), oy = -Math.abs(a) * 5;
-    this.tag.y = -192 + (this.isJumping ? this.jumpY : oy);
+    this.tag.y = -196 + (this.isJumping ? this.jumpY : oy);
 
     if (!this.isJumping && Math.random() < dt * 16 * rate) {
       this.dusts.push({
@@ -242,7 +263,7 @@ export default class Student extends Phaser.GameObjects.Container {
     this.draw();
   }
 
-  drawLegs(g, cy, a, b, skin, isFemale) {
+  drawLegs(g, cy, a, b, skin, isFemale, outline) {
     const legA = this.isSalto ? -20 : a;
     const legB = this.isSalto ? -20 : b;
     const tuck = this.isSalto ? 10 : 0;
@@ -251,26 +272,30 @@ export default class Student extends Phaser.GameObjects.Container {
     [[-11, legA], [11, legB]].forEach(([x, s]) => {
       const l = Math.max(0, s) * (this.isSalto ? 22 : 16);
       if (isFemale) {
-        // Kaki jenjang & kaus kaki putih untuk siswi
         g.fillStyle(skin).fillRoundedRect(x - 7, cy - 52 - tuck, 14, 28 - l * 0.5, 4);
         g.fillStyle(COLOR.white).fillRoundedRect(x - 7, cy - 28 - l * 0.7 - tuck, 14, 18 - l * 0.3, 3);
       } else {
-        // Celana panjang navy untuk siswa
         g.fillStyle(COLOR.navy).fillRoundedRect(x - 8, cy - 66 - tuck, 16, 56 - l, 5);
+        g.lineStyle(2, outline, 0.85).strokeRoundedRect(x - 8, cy - 66 - tuck, 16, 56 - l, 5);
       }
       g.fillStyle(shoeCol).fillRoundedRect(x - 10, cy - 11 - l - tuck, 20, 12, 4);
       g.fillStyle(COLOR.white).fillRect(x - 9, cy - 5 - l - tuck, 18, 3);
+      g.lineStyle(2, outline, 0.9).strokeRoundedRect(x - 10, cy - 11 - l - tuck, 20, 12, 4);
     });
   }
 
-  drawSkirt(g, cy, runOy) {
-    // Rok lipit navy untuk siswi
+  drawSkirt(g, cy, runOy, outline) {
     const topY = cy - 76 + runOy;
     const botY = cy - 42 + runOy;
     poly(g, COLOR.navy, [
       [-25, topY], [25, topY],
       [33, botY], [-33, botY],
     ]);
+    g.lineStyle(2, outline, 0.85);
+    g.strokePoints([
+      { x: -25, y: topY }, { x: 25, y: topY },
+      { x: 33, y: botY }, { x: -33, y: botY },
+    ], true);
     g.lineStyle(2, 0x07142f, 0.75);
     [-12, 0, 12].forEach((px) => {
       g.lineBetween(px * 0.85, topY + 2, px * 1.15, botY - 1);
@@ -280,12 +305,10 @@ export default class Student extends Phaser.GameObjects.Container {
   drawFemaleHairBack(g, cy, runOy, a) {
     const sway = a * 4;
     const hair = 0x1b1b2f;
-    // Kuncir dua kiri & kanan dengan pita merah muda
     [[-1, -24], [1, 24]].forEach(([dir, hx]) => {
       const tailX = hx + dir * 4 + sway;
       g.fillStyle(hair).fillEllipse(tailX, cy - 134 + runOy, 14, 34);
       g.fillStyle(0x2d2d48).fillEllipse(tailX - dir * 2, cy - 136 + runOy, 6, 20);
-      // Pita rambut merah/pink
       g.fillStyle(0xf43f5e).fillCircle(hx, cy - 148 + runOy, 5.5);
       g.fillStyle(COLOR.yellow).fillCircle(hx, cy - 148 + runOy, 2);
     });
@@ -295,6 +318,7 @@ export default class Student extends Phaser.GameObjects.Container {
     const ph = this.t * 11, a = Math.sin(ph), b = -a, oy = -Math.abs(a) * 5;
     const skin = 0xf1c27d;
     const ink = 0x111827;
+    const outline = 0x07142f;
     const hair = 0x1b1b2f;
     const hairHi = 0x2d2d48;
     const isFemale = this.gender === 'female';
@@ -303,7 +327,7 @@ export default class Student extends Phaser.GameObjects.Container {
     // 1. Bayangan di Aspal
     const shadowScale = Math.max(0.25, 1 - Math.abs(this.jumpY) / 190);
     this.shadowG.clear();
-    this.shadowG.fillStyle(0x000000, 0.32 * shadowScale).fillEllipse(0, 3, 66 * shadowScale, 14 * shadowScale);
+    this.shadowG.fillStyle(0x000000, 0.35 * shadowScale).fillEllipse(0, 3, 68 * shadowScale, 15 * shadowScale);
 
     // 2. Gambar Debu
     this.dustG.clear();
@@ -317,7 +341,7 @@ export default class Student extends Phaser.GameObjects.Container {
       this.sparkG.fillStyle(s.color, s.alpha).fillCircle(s.x, s.y, s.r);
     }
 
-    // 4. Gambar Tubuh Karakter (offset cy = 82 relatif terhadap pivot)
+    // 4. Gambar Tubuh Karakter
     const g = this.g;
     g.clear();
     const cy = 82;
@@ -328,26 +352,26 @@ export default class Student extends Phaser.GameObjects.Container {
     const bagAccent = isFemale ? 0xfce7f3 : COLOR.sky;
 
     if (this.facing === 'front') {
-      // --- TAMPAK DEPAN (MENGHADAP PENGGUNA) ---
       if (isFemale) {
-        // Rambut belakang & kuncir di belakang kepala/bahu
         g.fillStyle(hair).fillRoundedRect(-22, cy - 154 + runOy, 44, 34, 12);
         this.drawFemaleHairBack(g, cy, runOy, a);
       }
 
-      // Kaki & Sepatu
-      this.drawLegs(g, cy, a, b, skin, isFemale);
+      this.drawLegs(g, cy, a, b, skin, isFemale, outline);
 
-      // Lengan
-      g.lineStyle(10, shirt).lineBetween(-27, cy - 120 + runOy, -33, cy - 84 + runOy + armA);
-      g.lineStyle(10, shirt).lineBetween(27, cy - 120 + runOy, 33, cy - 84 + runOy + armB);
+      // Lengan dengan garis luar rapi
+      g.lineStyle(13, outline).lineBetween(-27, cy - 120 + runOy, -33, cy - 84 + runOy + armA);
+      g.lineStyle(13, outline).lineBetween(27, cy - 120 + runOy, 33, cy - 84 + runOy + armB);
+      g.lineStyle(9, shirt).lineBetween(-27, cy - 120 + runOy, -33, cy - 84 + runOy + armA);
+      g.lineStyle(9, shirt).lineBetween(27, cy - 120 + runOy, 33, cy - 84 + runOy + armB);
       g.fillStyle(skin).fillCircle(-33, cy - 80 + runOy + armA, 6).fillCircle(33, cy - 80 + runOy + armB, 6);
+      g.lineStyle(2, outline).strokeCircle(-33, cy - 80 + runOy + armA, 6).strokeCircle(33, cy - 80 + runOy + armB, 6);
 
       // Badan & Seragam Putih
       g.fillStyle(shirt).fillRoundedRect(-26, cy - 130 + runOy, 52, 66, 10);
+      g.lineStyle(2.2, outline, 0.9).strokeRoundedRect(-26, cy - 130 + runOy, 52, 66, 10);
 
-      // Rok untuk siswi
-      if (isFemale) this.drawSkirt(g, cy, runOy);
+      if (isFemale) this.drawSkirt(g, cy, runOy, outline);
 
       // Tali Tas Ransel di Bahu Depan
       g.fillStyle(bagMain).fillRoundedRect(-19, cy - 130 + runOy, 7, 52, 3);
@@ -357,18 +381,16 @@ export default class Student extends Phaser.GameObjects.Container {
       // Kerah V & Dasi / Pita Sekolah
       g.fillStyle(COLOR.sky, 0.35).fillTriangle(-10, cy - 130 + runOy, 10, cy - 130 + runOy, 0, cy - 114 + runOy);
       if (isFemale) {
-        // Pita kupu-kupu merah muda/merah
         g.fillStyle(0xf43f5e).fillTriangle(-12, cy - 127 + runOy, -12, cy - 115 + runOy, 0, cy - 121 + runOy);
         g.fillStyle(0xf43f5e).fillTriangle(12, cy - 127 + runOy, 12, cy - 115 + runOy, 0, cy - 121 + runOy);
         g.fillStyle(COLOR.yellow).fillCircle(0, cy - 121 + runOy, 3.5);
       } else {
-        // Dasi sekolah biru/merah
         g.fillStyle(COLOR.royal).fillRect(-3.5, cy - 124 + runOy, 7, 30);
         g.fillStyle(COLOR.royal).fillTriangle(-3.5, cy - 94 + runOy, 3.5, cy - 94 + runOy, 0, cy - 87 + runOy);
         g.fillStyle(COLOR.yellow).fillCircle(0, cy - 124 + runOy, 3.5);
       }
 
-      // Saku & Badge OSIS kecil di dada kiri
+      // Saku & Badge
       g.fillStyle(COLOR.navy, 0.25).fillRoundedRect(8, cy - 112 + runOy, 12, 14, 2);
       g.fillStyle(COLOR.yellow).fillCircle(14, cy - 108 + runOy, 3);
 
@@ -376,19 +398,24 @@ export default class Student extends Phaser.GameObjects.Container {
       g.fillStyle(skin).fillRect(-7, cy - 140 + runOy, 14, 12);
       g.fillStyle(skin).fillCircle(-20, cy - 149 + runOy, 5).fillCircle(20, cy - 149 + runOy, 5);
       g.fillStyle(skin).fillCircle(0, cy - 151 + runOy, 21);
+      g.lineStyle(2.2, outline, 0.9).strokeCircle(0, cy - 151 + runOy, 21);
 
       // Pipi merona
       g.fillStyle(0xf472b6, isFemale ? 0.45 : 0.25)
         .fillEllipse(-12, cy - 143 + runOy, 7, 4)
         .fillEllipse(12, cy - 143 + runOy, 7, 4);
 
-      // Mata Ekspresif
+      // Mata Ekspresif (berkedip!)
       [-8, 8].forEach((ex) => {
-        g.fillStyle(COLOR.white).fillEllipse(ex, cy - 149 + runOy, 8.5, 9.5);
-        g.fillStyle(ink).fillCircle(ex, cy - 149 + runOy, isFemale ? 3.8 : 3.4);
-        g.fillStyle(COLOR.white).fillCircle(ex - 1.3, cy - 150.5 + runOy, 1.4);
-        if (isFemale) {
-          g.lineStyle(2, ink).lineBetween(ex - 4, cy - 153 + runOy, ex + 4, cy - 153 + runOy);
+        if (this.isBlinking && !this.sweating) {
+          g.lineStyle(2.5, ink).lineBetween(ex - 4, cy - 149 + runOy, ex + 4, cy - 149 + runOy);
+        } else {
+          g.fillStyle(COLOR.white).fillEllipse(ex, cy - 149 + runOy, 8.5, 9.5);
+          g.fillStyle(ink).fillCircle(ex, cy - 149 + runOy, isFemale ? 3.8 : 3.4);
+          g.fillStyle(COLOR.white).fillCircle(ex - 1.3, cy - 150.5 + runOy, 1.4);
+          if (isFemale) {
+            g.lineStyle(2, ink).lineBetween(ex - 4, cy - 153 + runOy, ex + 4, cy - 153 + runOy);
+          }
         }
       });
 
@@ -403,7 +430,7 @@ export default class Student extends Phaser.GameObjects.Container {
           .lineBetween(4, cy - 157 + runOy, 12, cy - 157 + runOy);
       }
 
-      // Mulut (senyum ceria vs cemas)
+      // Mulut
       if (this.sweating) {
         g.fillStyle(0x991b1b).fillEllipse(0, cy - 138 + runOy, 7, 8);
       } else {
@@ -414,55 +441,50 @@ export default class Student extends Phaser.GameObjects.Container {
       // Rambut Depan & Poni
       g.fillStyle(hair).fillEllipse(0, cy - 166 + runOy, 42, 18);
       if (isFemale) {
-        // Poni siswi lembut + jepit rambut kuning
         g.fillStyle(hair).fillEllipse(-16, cy - 158 + runOy, 12, 16);
         g.fillStyle(hair).fillEllipse(16, cy - 158 + runOy, 12, 16);
         g.fillStyle(hair).fillTriangle(-14, cy - 166 + runOy, -2, cy - 166 + runOy, -7, cy - 155 + runOy);
         g.fillStyle(hair).fillTriangle(2, cy - 166 + runOy, 14, cy - 166 + runOy, 8, cy - 155 + runOy);
         g.fillStyle(COLOR.yellow).fillRoundedRect(10, cy - 163 + runOy, 9, 4, 2);
       } else {
-        // Poni siswa rapi bertekstur
         g.fillStyle(hair).fillTriangle(-16, cy - 164 + runOy, -4, cy - 164 + runOy, -10, cy - 154 + runOy);
         g.fillStyle(hair).fillTriangle(-4, cy - 165 + runOy, 8, cy - 165 + runOy, 2, cy - 153 + runOy);
         g.fillStyle(hair).fillTriangle(6, cy - 164 + runOy, 18, cy - 164 + runOy, 12, cy - 155 + runOy);
       }
       g.fillStyle(hairHi).fillEllipse(-6, cy - 168 + runOy, 16, 6);
     } else {
-      // --- TAMPAK BELAKANG (MENGHADAP JALAN) ---
-      this.drawLegs(g, cy, a, b, skin, isFemale);
+      this.drawLegs(g, cy, a, b, skin, isFemale, outline);
 
-      // Lengan
-      g.lineStyle(10, shirt).lineBetween(-27, cy - 120 + runOy, -33, cy - 84 + runOy + armA);
-      g.lineStyle(10, shirt).lineBetween(27, cy - 120 + runOy, 33, cy - 84 + runOy + armB);
+      g.lineStyle(13, outline).lineBetween(-27, cy - 120 + runOy, -33, cy - 84 + runOy + armA);
+      g.lineStyle(13, outline).lineBetween(27, cy - 120 + runOy, 33, cy - 84 + runOy + armB);
+      g.lineStyle(9, shirt).lineBetween(-27, cy - 120 + runOy, -33, cy - 84 + runOy + armA);
+      g.lineStyle(9, shirt).lineBetween(27, cy - 120 + runOy, 33, cy - 84 + runOy + armB);
       g.fillStyle(skin).fillCircle(-33, cy - 80 + runOy + armA, 6).fillCircle(33, cy - 80 + runOy + armB, 6);
 
-      // Badan & Kemeja
       g.fillStyle(shirt).fillRoundedRect(-26, cy - 130 + runOy, 52, 66, 10);
+      g.lineStyle(2.2, outline, 0.9).strokeRoundedRect(-26, cy - 130 + runOy, 52, 66, 10);
 
-      // Rok untuk siswi
-      if (isFemale) this.drawSkirt(g, cy, runOy);
+      if (isFemale) this.drawSkirt(g, cy, runOy, outline);
 
-      // Tas Ransel
       g.fillStyle(bagMain).fillRoundedRect(-23, cy - 125 + runOy, 46, 56, 10);
+      g.lineStyle(2, outline, 0.85).strokeRoundedRect(-23, cy - 125 + runOy, 46, 56, 10);
       g.fillStyle(bagAccent).fillRect(-20, cy - 120 + runOy, 40, 4);
       g.fillStyle(COLOR.yellow).fillRoundedRect(-15, cy - 92 + runOy, 30, 18, 5);
       g.fillStyle(COLOR.navy).fillRect(-2, cy - 122 + runOy, 4, 28);
       g.fillStyle(COLOR.yellow).fillRect(-7, cy - 131 + runOy, 14, 6);
 
-      // Leher & Kepala (belakang)
       g.fillStyle(skin).fillRect(-7, cy - 140 + runOy, 14, 12);
       g.fillStyle(skin).fillCircle(-19, cy - 148 + runOy, 5).fillCircle(19, cy - 148 + runOy, 5);
 
       if (isFemale) this.drawFemaleHairBack(g, cy, runOy, a);
       g.fillStyle(hair).fillCircle(0, cy - 151 + runOy, 21);
+      g.lineStyle(2, outline, 0.9).strokeCircle(0, cy - 151 + runOy, 21);
       g.fillStyle(hairHi).fillCircle(-6, cy - 155 + runOy, 11);
       if (isFemale) {
-        // Tambahan rambut belakang menutup tengkuk
         g.fillStyle(hair).fillRoundedRect(-18, cy - 144 + runOy, 36, 16, 6);
       }
     }
 
-    // Keringat dingin jika tegang (hanya saat tidak salto)
     if (this.sweating && !this.isSalto) {
       const swY = cy - 158 + runOy + Math.sin(this.t * 14) * 4;
       g.fillStyle(COLOR.sky, 0.9).fillCircle(24, swY, 5).fillTriangle(24, swY - 7, 21, swY, 27, swY);

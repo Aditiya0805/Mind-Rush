@@ -11,42 +11,42 @@ export function showNameModal(scene, onSave) {
   const c = scene.add.container(640, 360).setDepth(200);
 
   // Overlay latar belakang yang memblokir klik di belakang
-  const bg = scene.add.rectangle(0, 0, 1280, 720, 0x07142f, 0.82).setInteractive();
+  const bg = scene.add.rectangle(0, 0, 1280, 720, 0x050e26, 0.82).setInteractive();
 
-  // Card dialog
-  const boxW = 560, boxH = 380;
+  // Card dialog kaca buram
+  const boxW = 560, boxH = 384;
   const card = scene.add.graphics();
-  card.fillStyle(COLOR.navy, 0.98).fillRoundedRect(-boxW / 2, -boxH / 2, boxW, boxH, 20);
-  card.lineStyle(3, COLOR.sky, 0.95).strokeRoundedRect(-boxW / 2, -boxH / 2, boxW, boxH, 20);
+  card.fillStyle(0x020617, 0.5).fillRoundedRect(-boxW / 2 + 5, -boxH / 2 + 8, boxW, boxH, 24);
+  card.fillStyle(COLOR.navy, 0.92).fillRoundedRect(-boxW / 2, -boxH / 2, boxW, boxH, 24);
+  card.fillStyle(0xffffff, 0.07).fillRoundedRect(-boxW / 2 + 6, -boxH / 2 + 4, boxW - 12, 34, 18);
+  card.lineStyle(2.2, 0x93c5fd, 0.75).strokeRoundedRect(-boxW / 2, -boxH / 2, boxW, boxH, 24);
 
-  const title = text(scene, 0, -142, 'KUSTOMISASI KARAKTER', 28, hex(COLOR.yellow));
+  const title = text(scene, 0, -142, 'KUSTOMISASI KARAKTER', 27, hex(COLOR.yellow));
 
-  // Pemilih Karakter Pria / Wanita
-  const maleBtn = button(scene, -95, -82, 175, 44, '👦 Pria', () => {
+  const maleBtn = button(scene, -95, -82, 176, 44, '👦 Pria', () => {
     gender = 'male';
     refreshGenderBtns();
-  }, { size: 18 });
+  }, { variant: 'glass', size: 18, radius: 22 });
 
-  const femaleBtn = button(scene, 95, -82, 175, 44, '👧 Wanita', () => {
+  const femaleBtn = button(scene, 95, -82, 176, 44, '👧 Wanita', () => {
     gender = 'female';
     refreshGenderBtns();
-  }, { size: 18 });
+  }, { variant: 'glass', size: 18, radius: 22 });
 
   const refreshGenderBtns = () => {
-    maleBtn.paint(gender === 'male' ? COLOR.royal : COLOR.ink);
-    femaleBtn.paint(gender === 'female' ? 0xec4899 : COLOR.ink);
+    maleBtn.paint(gender === 'male' ? COLOR.royal : 0x162447);
+    femaleBtn.paint(gender === 'female' ? 0xec4899 : 0x162447);
   };
   refreshGenderBtns();
 
-  const desc = text(scene, 0, -32, 'Ketik nama karaktermu di keyboard (maks 12 huruf):', 16, '#ffffff');
+  const desc = text(scene, 0, -30, 'Ketik nama karaktermu di keyboard (maks 12 huruf):', 16, '#cbd5e1');
 
-  // Input display
   const inG = scene.add.graphics();
-  const inW = 400, inH = 56;
-  inG.fillStyle(COLOR.ink, 0.95).fillRoundedRect(-inW / 2, -10, inW, inH, 12);
-  inG.lineStyle(2.5, COLOR.sky, 0.9).strokeRoundedRect(-inW / 2, -10, inW, inH, 12);
+  const inW = 410, inH = 56;
+  inG.fillStyle(COLOR.ink, 0.92).fillRoundedRect(-inW / 2, -8, inW, inH, 16);
+  inG.lineStyle(2, 0x38bdf8, 0.85).strokeRoundedRect(-inW / 2, -8, inW, inH, 16);
 
-  const displayT = text(scene, 0, 18, '', 26, '#ffffff');
+  const displayT = text(scene, 0, 20, '', 26, '#ffffff');
   let cursorVisible = true;
   const cursorTimer = scene.time.addEvent({
     delay: 500,
@@ -94,9 +94,13 @@ export function showNameModal(scene, onSave) {
 
   scene.input.keyboard.on('keydown', keyHandler);
 
-  const saveBtn = button(scene, 100, 118, 180, 52, 'Simpan', commitAndClose, { size: 20, fill: COLOR.royal });
-  const cancelBtn = button(scene, -100, 118, 180, 52, 'Batal', () => close(false), { size: 20, fill: COLOR.navy });
+  const saveBtn = button(scene, 102, 120, 186, 52, 'Simpan', commitAndClose, { variant: 'primary', size: 20, radius: 26 });
+  const cancelBtn = button(scene, -102, 120, 186, 52, 'Batal', () => close(false), { variant: 'glass', size: 20, radius: 26 });
 
   c.add([bg, card, title, maleBtn, femaleBtn, desc, inG, displayT, saveBtn, cancelBtn]);
+  c.setScale(0.9).setAlpha(0);
+  if (scene.tweens) {
+    scene.tweens.add({ targets: c, scale: 1, alpha: 1, duration: 220, ease: 'Back.easeOut' });
+  }
   return c;
 }

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { COLOR, LEVEL_ORDER, hex } from '../config.js';
-import { text, button } from '../ui/UI.js';
+import { text, button, glassCard } from '../ui/UI.js';
 import { drawCityBackdrop } from '../ui/Backdrop.js';
 import { Storage } from '../systems/Storage.js';
 import { showNameModal } from '../ui/NameModal.js';
@@ -10,84 +10,151 @@ import Teacher from '../characters/Teacher.js';
 
 export default class MenuScene extends Phaser.Scene {
   constructor() { super('MenuScene'); }
+
   create() {
     this.isModalOpen = false;
     this.cameras.main.fadeIn(300, 7, 20, 47);
     drawCityBackdrop(this);
 
-    // Partikel kunang-kunang / debu bercahaya di udara
+    // Partikel kunang-kunang hangat melayang di udara kota
     this.particles = [];
     this.sparkG = this.add.graphics().setDepth(5);
-    for (let i = 0; i < 28; i++) {
+    for (let i = 0; i < 32; i++) {
       this.particles.push({
         x: Math.random() * 1280,
-        y: Math.random() * 560,
-        vx: (Math.random() - 0.5) * 18,
-        vy: -10 - Math.random() * 16,
-        r: 1.5 + Math.random() * 2.5,
-        alpha: 0.2 + Math.random() * 0.7,
+        y: Math.random() * 580,
+        vx: (Math.random() - 0.5) * 20,
+        vy: -12 - Math.random() * 18,
+        r: 1.5 + Math.random() * 2.4,
+        alpha: 0.2 + Math.random() * 0.65,
+        col: i % 3 === 0 ? COLOR.sky : COLOR.yellow,
       });
     }
 
-    // Judul MIND RUSH dengan bayangan neon & efek animasi melayang
-    const sh1 = { shadow: { offsetX: 0, offsetY: 0, color: hex(COLOR.royal), blur: 18, fill: true } };
-    const tMind = text(this, 80, 26, 'MIND', 140, '#ffffff', sh1, [0, 0]);
-    const sh2 = { shadow: { offsetX: 0, offsetY: 0, color: hex(COLOR.yellow), blur: 20, fill: true } };
-    const tRush = text(this, 80, 156, 'RUSH', 140, hex(COLOR.yellow), sh2, [0, 0]);
+    // Judul MIND RUSH bergaya arcade dinamis (italic + outline tebal + glow)
+    const sh1 = { shadow: { offsetX: 0, offsetY: 4, color: hex(COLOR.royal), blur: 20, fill: true } };
+    const sh2 = { shadow: { offsetX: 0, offsetY: 4, color: hex(COLOR.yellow), blur: 22, fill: true } };
+    const tMind = text(this, 76, 114, 'MIND', 108, '#e0f2fe', {
+      fontStyle: 'bold italic',
+      stroke: '#07142f',
+      strokeThickness: 12,
+      ...sh1,
+    }, [0, 0.5]).setAngle(-2);
 
+    const tRush = text(this, 108, 214, 'RUSH', 108, hex(COLOR.yellow), {
+      fontStyle: 'bold italic',
+      stroke: '#07142f',
+      strokeThickness: 12,
+      ...sh2,
+    }, [0, 0.5]).setAngle(-2);
+
+    // Efek mengambang hidup agar judul tidak kaku
     this.tweens.add({
       targets: [tMind, tRush],
-      y: '+=8',
-      duration: 1800,
+      y: '+=7',
+      duration: 1900,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
 
-    // Tagline Badge
-    const tagBg = this.add.graphics();
-    tagBg.fillStyle(COLOR.navy, 0.85).fillRoundedRect(80, 335, 390, 42, 10);
-    tagBg.lineStyle(2, COLOR.sky, 0.9).strokeRoundedRect(80, 335, 390, 42, 10);
-    text(this, 94, 344, '⚡ THINK FAST. ANSWER SMART.', 22, hex(COLOR.sky), {}, [0, 0]);
+    // Panel Kaca Frosted Glassmorphism di sisi kiri
+    glassCard(this, 68, 298, 416, 366, {
+      radius: 22,
+      fill: COLOR.navy,
+      alpha: 0.72,
+      border: 0x93c5fd,
+      borderAlpha: 0.45,
+    });
 
-    // Trophy Best Score
+    // Tagline Pill
+    const tagG = this.add.graphics();
+    tagG.fillStyle(0x0ea5e9, 0.34).fillRoundedRect(87, 316, 378, 42, 12);
+    tagG.lineStyle(1.5, 0x38bdf8, 0.85).strokeRoundedRect(87, 316, 378, 42, 12);
+    text(this, 276, 337, '⚡  THINK FAST. ANSWER SMART.', 19, '#e0f2fe');
+
+    // Rekor Tertinggi Pill
     const bestScore = Math.max(...LEVEL_ORDER.map((k) => Storage.getHigh(k)));
-    if (bestScore > 0) {
-      const troG = this.add.graphics();
-      troG.fillStyle(COLOR.navy, 0.8).fillRoundedRect(80, 390, 390, 36, 8);
-      troG.lineStyle(1.5, COLOR.yellow, 0.8).strokeRoundedRect(80, 390, 390, 36, 8);
-      text(this, 275, 408, `🏆 Rekor Tertinggi: ${bestScore} Poin`, 18, hex(COLOR.yellow), {}, [0.5, 0.5]);
-    }
+    const recG = this.add.graphics();
+    recG.fillStyle(0xb45309, 0.32).fillRoundedRect(87, 370, 378, 36, 11);
+    recG.lineStyle(1.5, COLOR.yellow, 0.65).strokeRoundedRect(87, 370, 378, 36, 11);
+    text(
+      this,
+      276,
+      388,
+      bestScore > 0 ? `🏆  Rekor Tertinggi: ${bestScore} Poin` : '🏆  Ayo Cetak Rekor Pertamamu!',
+      16,
+      hex(COLOR.yellow),
+    );
 
-    // Tombol Menu Utama
-    this.startBtn = button(this, 275, 470, 370, 68, '▶  Start Game', () => this.scene.start('LevelScene'), { size: 28 });
-    button(this, 275, 550, 370, 60, '⚙  Settings', () => this.scene.start('SettingsScene'), { fill: COLOR.navy });
-    button(this, 275, 622, 370, 60, 'ℹ  About Game', () => this.scene.start('AboutScene'), { fill: COLOR.navy });
+    // Tombol Menu Kapsul Kaca (Primary Cyan + Secondary Dark Glass)
+    this.startBtn = button(this, 276, 456, 378, 66, '▶   Start Game', () => this.scene.start('LevelScene'), {
+      variant: 'primary',
+      size: 27,
+      radius: 16,
+    });
+    const setBtn = button(this, 276, 536, 378, 54, '⚙   Settings', () => this.scene.start('SettingsScene'), {
+      variant: 'glass',
+      size: 22,
+      radius: 15,
+    });
+    const aboutBtn = button(this, 276, 604, 378, 54, 'ℹ   About Game', () => this.scene.start('AboutScene'), {
+      variant: 'glass',
+      size: 22,
+      radius: 15,
+    });
+
+    // Animasi masuk bertahap (staggered pop-in) pada tombol menu
+    [this.startBtn, setBtn, aboutBtn].forEach((b, idx) => {
+      b.setScale(0.92).setAlpha(0);
+      this.tweens.add({
+        targets: b,
+        scale: 1,
+        alpha: 1,
+        duration: 380,
+        delay: 80 + idx * 75,
+        ease: 'Back.easeOut',
+      });
+    });
 
     // Tombol Cepat Mute / Unmute Suara di Pojok Kanan Atas
-    this.soundBtn = button(this, 1220, 44, 60, 60, Storage.isSoundOn() ? '🔊' : '🔇', () => {
+    this.soundBtn = button(this, 1220, 44, 56, 56, Storage.isSoundOn() ? '🔊' : '🔇', () => {
       const state = Sfx.toggleSound();
       this.soundBtn.setLabel(state ? '🔊' : '🔇');
-    }, { fill: COLOR.navy, size: 24 });
+    }, { variant: 'glass', size: 22, radius: 18 });
 
     // Karakter Siswa (menghadap depan!) & Pak Tono
-    this.student = new Student(this, 890, 545, { facing: 'front' }).setScale(1.55);
-    this.teacher = new Teacher(this, 1120, 650).setScale(1.7);
+    this.student = new Student(this, 888, 515, { facing: 'front' }).setScale(1.48);
+    this.teacher = new Teacher(this, 1118, 615).setScale(1.56);
 
-    // Pemilih Karakter Pria / Wanita di bawah karakter siswa
-    this.maleBtn = button(this, 824, 608, 124, 42, '👦 Pria', () => this.selectGender('male'), { size: 17 });
-    this.femaleBtn = button(this, 956, 608, 124, 42, '👧 Wanita', () => this.selectGender('female'), { size: 17 });
+    // Kontrol Kustomisasi Kapsul Kaca di bawah karakter siswa
+    this.maleBtn = button(this, 822, 590, 124, 40, '👦 Pria', () => this.selectGender('male'), {
+      variant: 'glass',
+      size: 16,
+      radius: 20,
+    });
+    this.femaleBtn = button(this, 956, 590, 124, 40, '👧 Wanita', () => this.selectGender('female'), {
+      variant: 'glass',
+      size: 16,
+      radius: 20,
+    });
     this.refreshGenderButtons();
 
-    // Tombol Ganti Nama & Putar Hadap Karakter
-    this.nameBtn = button(this, 855, 664, 186, 44, `✏️ ${Storage.getPlayerName()}`, () => this.openNameDialog(), { size: 17, fill: COLOR.navy });
-    this.flipBtn = button(this, 987, 664, 64, 44, '🔄', () => {
+    this.nameBtn = button(this, 858, 642, 196, 42, `✏️  ${Storage.getPlayerName()}`, () => this.openNameDialog(), {
+      variant: 'glass',
+      size: 16,
+      radius: 21,
+    });
+    this.flipBtn = button(this, 990, 642, 56, 42, '🔄', () => {
       const f = this.student.toggleFacing();
-      const tip = text(this, 890, 330, f === 'front' ? 'Hadap Depan' : 'Hadap Belakang', 18, hex(COLOR.sky), { stroke: '#07142f', strokeThickness: 4 }).setDepth(50);
-      this.tweens.add({ targets: tip, y: 300, alpha: 0, duration: 850, onComplete: () => tip.destroy() });
-    }, { size: 20, fill: COLOR.navy });
+      const tip = text(this, 888, 305, f === 'front' ? '👀 Hadap Depan' : '🏃 Hadap Belakang', 17, hex(COLOR.sky), {
+        stroke: '#07142f',
+        strokeThickness: 4,
+      }).setDepth(50);
+      this.tweens.add({ targets: tip, y: 275, alpha: 0, duration: 850, onComplete: () => tip.destroy() });
+    }, { variant: 'glass', size: 19, radius: 21 });
 
-    // Interaksi Siswa di Menu: Klik atau tekan Spasi/Up untuk Lompat & Salto!
+    // Interaksi Siswa di Menu: Klik atau Spasi/Up untuk Lompat & Salto!
     this.student.setInteractive(new Phaser.Geom.Rectangle(-40, -180, 80, 180), Phaser.Geom.Rectangle.Contains).on('pointerup', () => {
       if (!this.isModalOpen) this.doStudentStunt();
     });
@@ -104,10 +171,13 @@ export default class MenuScene extends Phaser.Scene {
       if (this.isModalOpen) return;
       Sfx.play('click');
       this.teacher.setAngry(true);
-      const bubble = text(this, 1080, 385, 'Pak Tono: "Ayo belajar, jangan lari!"', 20, hex(COLOR.yellow), { stroke: '#07142f', strokeThickness: 4 }).setDepth(50);
+      const bubble = text(this, 1070, 350, 'Pak Tono: "Ayo belajar, jangan lari!"', 19, hex(COLOR.yellow), {
+        stroke: '#07142f',
+        strokeThickness: 4,
+      }).setDepth(50);
       this.tweens.add({
         targets: bubble,
-        y: 355,
+        y: 320,
         alpha: 0,
         duration: 1500,
         ease: 'Quad.easeOut',
@@ -128,16 +198,16 @@ export default class MenuScene extends Phaser.Scene {
 
   refreshGenderButtons() {
     const g = Storage.getGender();
-    this.maleBtn.paint(g === 'male' ? COLOR.royal : COLOR.navy);
-    this.femaleBtn.paint(g === 'female' ? 0xec4899 : COLOR.navy);
+    this.maleBtn.paint(g === 'male' ? COLOR.royal : 0x162447);
+    this.femaleBtn.paint(g === 'female' ? 0xec4899 : 0x162447);
   }
 
   doStudentStunt() {
     const act = this.student.jump();
     if (act === 'salto') {
       Sfx.play('salto');
-      const t = text(this, 890, 320, '✨ SALTO!', 24, hex(COLOR.yellow), { stroke: '#07142f', strokeThickness: 4 }).setDepth(50);
-      this.tweens.add({ targets: t, y: 280, alpha: 0, duration: 1000, onComplete: () => t.destroy() });
+      const t = text(this, 888, 295, '✨ SALTO!', 24, hex(COLOR.yellow), { stroke: '#07142f', strokeThickness: 4 }).setDepth(50);
+      this.tweens.add({ targets: t, y: 255, alpha: 0, duration: 1000, onComplete: () => t.destroy() });
     } else if (act === 'jump') {
       Sfx.play('jump');
     }
@@ -148,26 +218,25 @@ export default class MenuScene extends Phaser.Scene {
     showNameModal(this, (newName, newGender) => {
       this.student.setName(newName);
       this.student.setGender(newGender);
-      this.nameBtn.setLabel(`✏️ ${newName}`);
+      this.nameBtn.setLabel(`✏️  ${newName}`);
       this.refreshGenderButtons();
     });
   }
 
   update(_, delta) {
     const dt = delta / 1000;
-    this.student.tick(dt, 1.2);
-    this.teacher.tick(dt, 1.2);
+    this.student.tick(dt, 1.05);
+    this.teacher.tick(dt, 1.05);
 
-    // Partikel melayang di latar belakang
     const sG = this.sparkG;
     sG.clear();
     this.particles.forEach((p) => {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      if (p.y < 0) { p.y = 600; p.x = Math.random() * 1280; }
+      if (p.y < 0) { p.y = 610; p.x = Math.random() * 1280; }
       if (p.x < 0) p.x = 1280;
       if (p.x > 1280) p.x = 0;
-      sG.fillStyle(COLOR.yellow, p.alpha).fillCircle(p.x, p.y, p.r);
+      sG.fillStyle(p.col, p.alpha).fillCircle(p.x, p.y, p.r);
     });
   }
 }
