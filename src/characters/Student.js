@@ -329,10 +329,11 @@ export default class Student extends Phaser.GameObjects.Container {
     this.shadowG.clear();
     this.shadowG.fillStyle(0x000000, 0.35 * shadowScale).fillEllipse(0, 3, 68 * shadowScale, 15 * shadowScale);
 
-    // 2. Gambar Debu
+    // 2. Gambar Debu & Garis Putaran Lari
     this.dustG.clear();
     for (const d of this.dusts) {
-      this.dustG.fillStyle(0xd5e2f7, d.alpha).fillCircle(d.x, d.y, d.r);
+      this.dustG.fillStyle(0xe2e8f0, d.alpha * 0.7).fillCircle(d.x, d.y, d.r);
+      this.dustG.lineStyle(1.6, 0xffffff, d.alpha * 0.45).strokeCircle(d.x - d.r * 0.35, d.y - 1, d.r * 0.65);
     }
 
     // 3. Gambar Percikan Salto

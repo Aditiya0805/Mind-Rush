@@ -49,11 +49,14 @@ export default class Teacher extends Phaser.GameObjects.Container {
 
   updateNameTag() {
     this.tagT.setText(`👨‍🏫 ${this.teacherName}`);
-    const tw = Math.max(88, this.tagT.width + 26);
+    const tw = Math.max(96, this.tagT.width + 28);
     this.tagBg.clear();
-    this.tagBg.fillStyle(0x020617, 0.35).fillRoundedRect(-tw / 2 + 2, -12, tw, 30, 10);
-    this.tagBg.fillStyle(COLOR.yellow, 0.98).fillRoundedRect(-tw / 2, -15, tw, 30, 10);
-    this.tagBg.lineStyle(2.2, 0x07142f, 0.9).strokeRoundedRect(-tw / 2, -15, tw, 30, 10);
+    this.tagBg.fillStyle(0x020617, 0.35).fillRoundedRect(-tw / 2 + 2, -12, tw, 30, 12);
+    this.tagBg.fillStyle(COLOR.yellow, 0.98).fillRoundedRect(-tw / 2, -15, tw, 30, 12);
+    this.tagBg.lineStyle(2.2, 0x07142f, 0.9).strokeRoundedRect(-tw / 2, -15, tw, 30, 12);
+    // Segitiga ekor gelembung bicara di bawah badge Pak Tono
+    this.tagBg.fillStyle(COLOR.yellow, 0.98).fillTriangle(-7, 14, 7, 14, 0, 23);
+    this.tagBg.lineStyle(2, 0x07142f, 0.9).lineBetween(-7, 15, 0, 23).lineBetween(7, 15, 0, 23);
   }
 
   tick(dt, rate = 1) {
@@ -100,7 +103,8 @@ export default class Teacher extends Phaser.GameObjects.Container {
 
     this.dustG.clear();
     for (const d of this.dusts) {
-      this.dustG.fillStyle(0xd5e2f7, d.alpha).fillCircle(d.x, d.y, d.r);
+      this.dustG.fillStyle(0xe2e8f0, d.alpha * 0.72).fillCircle(d.x, d.y, d.r);
+      this.dustG.lineStyle(2, 0xffffff, d.alpha * 0.45).strokeCircle(d.x + d.r * 0.4, d.y - 2, d.r * 0.7);
     }
 
     this.auraG.clear();

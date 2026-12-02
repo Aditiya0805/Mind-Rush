@@ -22,11 +22,17 @@ export function glassCard(scene, x, y, w, h, o = {}) {
   const g = scene.add.graphics();
 
   // Bayangan lembut di belakang kartu
-  g.fillStyle(0x020617, 0.42).fillRoundedRect(x + 4, y + 8, w, h, r);
+  g.fillStyle(0x020617, o.shadowAlpha ?? 0.42).fillRoundedRect(x + 4, y + 8, w, h, r);
+  // Pendaran tepi opsional (mis. neon cyan)
+  if (o.glow) {
+    const gc = o.glowColor ?? border;
+    g.lineStyle(10, gc, 0.08).strokeRoundedRect(x - 3, y - 3, w + 6, h + 6, r + 3);
+    g.lineStyle(5, gc, 0.16).strokeRoundedRect(x - 1, y - 1, w + 2, h + 2, r + 1);
+  }
   // Lapisan kaca utama
   g.fillStyle(fill, alpha).fillRoundedRect(x, y, w, h, r);
   // Kilau tipis di tepi atas kartu
-  g.fillStyle(0xffffff, 0.08).fillRoundedRect(x + 4, y + 3, w - 8, Math.min(28, h * 0.25), { tl: r - 2, tr: r - 2, bl: 4, br: 4 });
+  g.fillStyle(0xffffff, o.sheenAlpha ?? 0.08).fillRoundedRect(x + 4, y + 3, w - 8, Math.min(28, h * 0.25), { tl: r - 2, tr: r - 2, bl: 4, br: 4 });
   // Garis tepi kaca
   g.lineStyle(o.strokeWidth ?? 1.8, border, borderAlpha).strokeRoundedRect(x, y, w, h, r);
   return g;
@@ -36,10 +42,10 @@ export function glassCard(scene, x, y, w, h, o = {}) {
 export function button(scene, x, y, w, h, label, onClick, o = {}) {
   const isGlass = o.variant === 'glass' || o.glass === true;
   const isPrimary = o.variant === 'primary';
-  const fill = isPrimary ? 0x0ea5e9 : isGlass ? 0x162447 : (o.fill ?? COLOR.royal);
-  const hoverFill = isPrimary ? 0x38bdf8 : isGlass ? 0x23386b : (o.hover ?? COLOR.sky);
-  const borderColor = isPrimary ? 0x7dd3fc : isGlass ? 0x94a3b8 : COLOR.white;
-  const borderAlpha = isPrimary ? 0.95 : isGlass ? 0.45 : 0.85;
+  const fill = o.fill ?? (isPrimary ? 0x0ea5e9 : isGlass ? 0x162447 : COLOR.royal);
+  const hoverFill = o.hover ?? (isPrimary ? 0x38bdf8 : isGlass ? 0x23386b : COLOR.sky);
+  const borderColor = o.border ?? (isPrimary ? 0x7dd3fc : isGlass ? 0x94a3b8 : COLOR.white);
+  const borderAlpha = o.borderAlpha ?? (isPrimary ? 0.95 : isGlass ? 0.45 : 0.85);
   const radius = o.radius ?? Math.min(Math.round(h / 2), 18);
 
   const c = scene.add.container(x, y).setSize(w, h);
