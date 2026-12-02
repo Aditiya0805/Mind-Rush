@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLOR, DIFFICULTY, hex } from '../config.js';
+import { COLOR, LEVELS, LEVEL_ORDER, hex } from '../config.js';
 import { text, button } from '../ui/UI.js';
 import { drawCityBackdrop } from '../ui/Backdrop.js';
 import { Storage } from '../systems/Storage.js';
@@ -41,7 +41,7 @@ export default class SettingsScene extends Phaser.Scene {
     sBox.lineStyle(1.5, 0x38bdf8, 0.7).strokeRoundedRect(425, 372, 430, 110, 14);
 
     text(this, 640, 396, '🏆 CATATAN REKOR TERTINGGI', 18, hex(COLOR.yellow));
-    this.scoreT = text(this, 640, 444, '', 20, '#ffffff', { align: 'center', lineSpacing: 8 });
+    this.scoreT = text(this, 640, 444, '', 16, '#ffffff', { align: 'center', lineSpacing: 6 });
 
     button(this, 640, 524, 430, 50, '🗑  Reset Rekor Skor', () => {
       Storage.resetHigh();
@@ -61,6 +61,7 @@ export default class SettingsScene extends Phaser.Scene {
     this.nameBtn.setLabel(`👤  Nama: ${Storage.getPlayerName()} (Ubah)`);
     this.genderBtn.setLabel(Storage.getGender() === 'female' ? '👧  Karakter: Siswi (Wanita)' : '👦  Karakter: Siswa (Pria)');
     this.facingBtn.setLabel(Storage.getFacing() === 'front' ? '👀  Arah di Game: Menghadap Depan' : '🏃  Arah di Game: Menghadap Jalan');
-    this.scoreT.setText(Object.entries(DIFFICULTY).map(([k, d]) => `${d.label} : ${Storage.getHigh(k)} Pts`).join('   |   '));
+    const scores = LEVEL_ORDER.map((k) => `${LEVELS[k].label}: ${Storage.getHigh(k)}`);
+    this.scoreT.setText(`${scores.slice(0, 3).join('  |  ')}\n${scores.slice(3).join('  |  ')}`);
   }
 }

@@ -1,6 +1,6 @@
 export const W = 1280;
 export const H = 720;
-export const QUIZ_TIME = 15; // detik per pertanyaan
+export const QUIZ_TIME = 15; // detik per pertanyaan (default)
 export const MAX_LIVES = 3;
 
 export const COLOR = {
@@ -10,21 +10,111 @@ export const COLOR = {
 export const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 export const FONT = '"Trebuchet MS", "Segoe UI", Verdana, sans-serif';
 
-// dist = jarak guru (0-100). speed = pengurangan jarak per detik, ramp = tambahan per detik permainan.
-export const DIFFICULTY = {
-  easy: {
-    label: 'EASY', levels: [1], questions: 10, start: 80, speed: 0.9, ramp: 0.010,
-    push: 14, pull: 12, hitPenalty: 5, spawn: 2.6, double: 0,
-    info: ['10 pertanyaan', 'Guru lambat', 'Jarak awal jauh'],
+export const LEVEL_ORDER = ['level1', 'level2', 'level3', 'level4', 'level5'];
+
+// 5 Level Cerita Kota Aksara (bertahap menuju Balai Kota Cahaya).
+// dist = jarak Pak Tono (0-100). speed = pengurangan jarak per detik, ramp = tambahan per detik permainan.
+export const LEVELS = {
+  level1: {
+    key: 'level1',
+    number: 1,
+    label: 'LEVEL 1',
+    title: 'Gerbang Sekolah',
+    sdg: 'Akses Pendidikan Dasar',
+    levels: [1],
+    questions: 8,
+    timeLimit: 15,
+    start: 82,
+    speed: 0.85,
+    ramp: 0.008,
+    push: 14,
+    pull: 10,
+    hitPenalty: 5,
+    spawn: 2.6,
+    double: 0,
+    accent: COLOR.green,
+    info: ['8 pertanyaan', 'Akses Dasar', 'Kecepatan santai'],
   },
-  medium: {
-    label: 'MEDIUM', levels: [1, 2], questions: 12, start: 65, speed: 1.4, ramp: 0.020,
-    push: 12, pull: 14, hitPenalty: 7, spawn: 2.0, double: 0.15,
-    info: ['12 pertanyaan', 'Guru sedang', 'Rintangan lebih banyak'],
+  level2: {
+    key: 'level2',
+    number: 2,
+    label: 'LEVEL 2',
+    title: 'Jalan Para Guru',
+    sdg: 'Guru Berkualitas',
+    levels: [1, 2],
+    questions: 10,
+    timeLimit: 14,
+    start: 74,
+    speed: 1.1,
+    ramp: 0.012,
+    push: 13,
+    pull: 12,
+    hitPenalty: 6,
+    spawn: 2.3,
+    double: 0.1,
+    accent: COLOR.sky,
+    info: ['10 pertanyaan', 'Guru Berkualitas', 'Rintangan sedang'],
   },
-  hard: {
-    label: 'HARD', levels: [2, 3], questions: 14, start: 55, speed: 1.7, ramp: 0.020,
-    push: 10, pull: 16, hitPenalty: 9, spawn: 1.6, double: 0.3,
-    info: ['14 pertanyaan', 'Guru agresif', 'Soal lebih sulit'],
+  level3: {
+    key: 'level3',
+    number: 3,
+    label: 'LEVEL 3',
+    title: 'Pasar Kesetaraan',
+    sdg: 'Pendidikan Setara',
+    levels: [2, 3],
+    questions: 10,
+    timeLimit: 13,
+    start: 68,
+    speed: 1.3,
+    ramp: 0.016,
+    push: 12,
+    pull: 14,
+    hitPenalty: 7,
+    spawn: 2.0,
+    double: 0.18,
+    accent: COLOR.yellow,
+    info: ['10 pertanyaan', 'Setara untuk Semua', 'Kejaran cepat'],
+  },
+  level4: {
+    key: 'level4',
+    number: 4,
+    label: 'LEVEL 4',
+    title: 'Menara Digital',
+    sdg: 'Literasi Digital',
+    levels: [3, 4],
+    questions: 12,
+    timeLimit: 12,
+    start: 62,
+    speed: 1.5,
+    ramp: 0.018,
+    push: 11,
+    pull: 15,
+    hitPenalty: 8,
+    spawn: 1.8,
+    double: 0.25,
+    accent: 0xa855f7,
+    info: ['12 pertanyaan', 'Literasi Digital', 'Butuh fokus tajam'],
+  },
+  level5: {
+    key: 'level5',
+    number: 5,
+    label: 'LEVEL 5',
+    title: 'Balai Kota Cahaya',
+    sdg: 'Belajar Sepanjang Hayat',
+    levels: [4, 5],
+    questions: 14,
+    timeLimit: 11,
+    start: 56,
+    speed: 1.7,
+    ramp: 0.022,
+    push: 10,
+    pull: 16,
+    hitPenalty: 9,
+    spawn: 1.6,
+    double: 0.32,
+    accent: COLOR.red,
+    info: ['14 pertanyaan', 'Misi Terakhir', 'Pak Tono all-out!'],
   },
 };
+
+export const DIFFICULTY = LEVELS;

@@ -1,5 +1,5 @@
 import { QUESTIONS } from '../data/questions.js';
-import { DIFFICULTY } from '../config.js';
+import { LEVELS } from '../config.js';
 
 const shuffle = (arr) => {
   const r = [...arr];
@@ -13,8 +13,13 @@ const shuffle = (arr) => {
 // Satu sesi = satu antrian soal acak tanpa pengulangan.
 export default class QuizManager {
   constructor(levelKey) {
-    const d = DIFFICULTY[levelKey];
-    this.queue = shuffle(QUESTIONS.filter((q) => d.levels.includes(q.lv))).slice(0, d.questions);
+    const d = LEVELS[levelKey] || LEVELS.level1;
+    let pool = shuffle(QUESTIONS.filter((q) => d.levels.includes(q.lv)));
+    if (pool.length < d.questions) {
+      const extra = shuffle(QUESTIONS.filter((q) => !d.levels.includes(q.lv)));
+      pool = pool.concat(extra);
+    }
+    this.queue = pool.slice(0, d.questions);
     this.total = this.queue.length;
     this.index = 0;
   }

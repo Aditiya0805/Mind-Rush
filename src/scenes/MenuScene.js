@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLOR, hex } from '../config.js';
+import { COLOR, LEVEL_ORDER, hex } from '../config.js';
 import { text, button } from '../ui/UI.js';
 import { drawCityBackdrop } from '../ui/Backdrop.js';
 import { Storage } from '../systems/Storage.js';
@@ -51,7 +51,7 @@ export default class MenuScene extends Phaser.Scene {
     text(this, 94, 344, '⚡ THINK FAST. ANSWER SMART.', 22, hex(COLOR.sky), {}, [0, 0]);
 
     // Trophy Best Score
-    const bestScore = Math.max(Storage.getHigh('easy'), Storage.getHigh('medium'), Storage.getHigh('hard'));
+    const bestScore = Math.max(...LEVEL_ORDER.map((k) => Storage.getHigh(k)));
     if (bestScore > 0) {
       const troG = this.add.graphics();
       troG.fillStyle(COLOR.navy, 0.8).fillRoundedRect(80, 390, 390, 36, 8);

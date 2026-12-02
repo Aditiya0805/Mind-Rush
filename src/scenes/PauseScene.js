@@ -5,7 +5,7 @@ import { Sfx } from '../audio/Sfx.js';
 
 export default class PauseScene extends Phaser.Scene {
   constructor() { super('PauseScene'); }
-  init(data) { this.level = data.level; }
+  init(data) { this.level = data.level || 'level1'; }
   create() {
     this.add.rectangle(640, 360, 1280, 720, COLOR.ink, 0.82);
 

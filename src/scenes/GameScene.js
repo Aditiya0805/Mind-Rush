@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { W, H, COLOR, DIFFICULTY, QUIZ_TIME, MAX_LIVES, hex } from '../config.js';
+import { W, H, COLOR, LEVELS, QUIZ_TIME, MAX_LIVES, hex } from '../config.js';
 import { text, button } from '../ui/UI.js';
 import { Sfx } from '../audio/Sfx.js';
 import { Storage } from '../systems/Storage.js';
@@ -13,14 +13,15 @@ const MC_Q = 0.8; // posisi MC pada proyeksi jalan
 
 export default class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
-  init(data) { this.levelKey = data.level || 'easy'; }
+  init(data) { this.levelKey = LEVELS[data.level] ? data.level : 'level1'; }
 
   create() {
-    this.cfg = DIFFICULTY[this.levelKey];
+    this.cfg = LEVELS[this.levelKey];
+    this.quizTime = this.cfg.timeLimit || QUIZ_TIME;
     this.quiz = new QuizManager(this.levelKey);
     this.chase = new ChaseSystem(this.cfg);
     this.score = 0; this.lives = MAX_LIVES; this.lane = 1; this.elapsed = 0;
-    this.timeLeft = QUIZ_TIME; this.state = 'idle'; this.current = null; this.laneOffset = 0;
+    this.timeLeft = this.quizTime; this.state = 'idle'; this.current = null; this.laneOffset = 0;
     this.combo = 0;
 
     this.teacherSide = 0.72;
@@ -184,7 +185,7 @@ export default class GameScene extends Phaser.Scene {
 
     this.timeG.clear();
     this.timeG.fillStyle(0x1e293b).fillRoundedRect(900, 62, 360, 14, 7);
-    this.timeG.fillStyle(tc, 0.95).fillRoundedRect(900, 62 - pulse / 2, Math.max(6, (360 * t) / QUIZ_TIME), 14 + pulse, 7);
+    this.timeG.fillStyle(tc, 0.95).fillRoundedRect(900, 62 - pulse / 2, Math.max(6, (360 * t) / this.quizTime), 14 + pulse, 7);
     this.timeT.setText(String(Math.ceil(t))).setColor(hex(tc));
   }
 
@@ -211,7 +212,7 @@ export default class GameScene extends Phaser.Scene {
   // ---------- Kuis ----------
   nextQuestion() {
     const q = this.quiz.next();
-    this.current = q; this.timeLeft = QUIZ_TIME; this.state = 'asking';
+    this.current = q; this.timeLeft = this.quizTime; this.state = 'asking';
     this.qNumT.setText(`Pertanyaan ${q.number}/${q.total}`);
     this.qT.setText(q.text);
     this.fbT.setText('');
@@ -286,9 +287,18 @@ export default class GameScene extends Phaser.Scene {
     this.chase.stop();
     this.btns.forEach((b) => b.lock());
     const isNew = Storage.setHigh(this.levelKey, this.score);
+    if (reason === 'win') {
+      Storage.markLevelCleared(this.levelKey, this.cfg.number);
+    }
     Sfx.play(reason === 'win' ? 'win' : 'lose');
     const data = { level: this.levelKey, score: this.score, high: Storage.getHigh(this.levelKey), isNew, reason };
-    this.time.delayedCall(delay, () => this.scene.start(reason === 'win' ? 'VictoryScene' : 'GameOverScene', data));
+    this.time.delayedCall(delay, () => {
+      if (reason === 'win') {
+        this.scene.start('StoryScene', { level: this.levelKey, mode: 'outro', result: data });
+      } else {
+        this.scene.start('GameOverScene', data);
+      }
+    });
   }
 
   update(_, delta) {
