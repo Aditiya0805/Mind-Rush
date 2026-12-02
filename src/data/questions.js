@@ -63,6 +63,18 @@ const RAW = [
   [5, 'Pendidikan vokasi/kejuruan dalam SDG 4 bertujuan menyiapkan peserta didik dengan...', ['Keterampilan kerja yang relevan dan layak', 'Hanya teori tanpa praktik', 'Ketergantungan pada bantuan', 'Hafalan definisi semata'], 0],
   [5, 'Mengapa fasilitas sanitasi dan air bersih di sekolah termasuk sasaran SDG 4?', ['Agar lingkungan belajar aman, sehat, dan inklusif bagi semua siswa', 'Untuk hiasan halaman sekolah', 'Agar sekolah terlihat mewah saja', 'Tidak ada hubungannya dengan sekolah'], 0],
   [5, 'Makna utama "Cahaya Ilmu" dalam pembangunan manusia adalah...', ['Pengetahuan membebaskan dari ketidaktahuan dan membuka peluang masa depan', 'Lampu kelas harus menyala siang malam', 'Belajar hanya perlu saat ada ujian', 'Ilmu disimpan untuk diri sendiri'], 0],
+
+  // Soal Benar / Salah Kilat (tingkat 2-5, kind: 'tf')
+  [2, 'BENAR atau SALAH: SDG 4 bertujuan menjamin pendidikan yang inklusif dan setara bagi semua.', ['Benar', 'Salah'], 0, 'tf'],
+  [2, 'BENAR atau SALAH: Pendidikan berkualitas hanya dibutuhkan oleh anak-anak di kota besar.', ['Benar', 'Salah'], 1, 'tf'],
+  [2, 'BENAR atau SALAH: Ki Hajar Dewantara adalah pencetus semboyan "Tut Wuri Handayani".', ['Benar', 'Salah'], 0, 'tf'],
+  [3, 'BENAR atau SALAH: Target SDGs PBB direncanakan tercapai pada tahun 2030.', ['Benar', 'Salah'], 0, 'tf'],
+  [3, 'BENAR atau SALAH: Anak perempuan dan laki-laki memiliki hak belajar yang sama dalam SDG 4.', ['Benar', 'Salah'], 0, 'tf'],
+  [3, 'BENAR atau SALAH: UNESCO hanya mengurus bidang olahraga internasional.', ['Benar', 'Salah'], 1, 'tf'],
+  [4, 'BENAR atau SALAH: Mengutip sumber tulisan orang lain adalah bentuk menghargai karya ilmiah.', ['Benar', 'Salah'], 0, 'tf'],
+  [4, 'BENAR atau SALAH: Berita berantai tanpa sumber resmi aman langsung dipercaya sebagai fakta.', ['Benar', 'Salah'], 1, 'tf'],
+  [5, 'BENAR atau SALAH: Belajar sepanjang hayat berarti terus belajar bahkan setelah lulus sekolah.', ['Benar', 'Salah'], 0, 'tf'],
+  [5, 'BENAR atau SALAH: Kesenjangan digital dapat menghambat pemerataan akses pendidikan modern.', ['Benar', 'Salah'], 0, 'tf'],
 ];
 
-export const QUESTIONS = RAW.map(([lv, text, options, answer]) => ({ lv, text, options, answer }));
+export const QUESTIONS = RAW.map(([lv, text, options, answer, kind = 'mc']) => ({ lv, text, options, answer, kind }));

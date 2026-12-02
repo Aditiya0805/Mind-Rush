@@ -12,6 +12,13 @@ import Teacher from '../characters/Teacher.js';
 
 const MC_Q = 0.8; // posisi MC pada proyeksi jalan
 
+const POWERUPS = [
+  { key: 'fifty', shortcut: 'Q', label: '50/50', icon: '✂', color: 0x3b82f6 },
+  { key: 'freeze', shortcut: 'E', label: 'Beku', icon: '❄️', color: 0x06b6d4 },
+  { key: 'skip', shortcut: 'R', label: 'Lewat', icon: '⏭', color: 0x8b5cf6 },
+  { key: 'double', shortcut: 'T', label: '2x Skor', icon: '⚡', color: 0xeab308 },
+];
+
 export default class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
   init(data) { this.levelKey = LEVELS[data.level] ? data.level : 'level1'; }
@@ -19,6 +26,7 @@ export default class GameScene extends Phaser.Scene {
   create() {
     this.cfg = LEVELS[this.levelKey];
     this.quizTime = this.cfg.timeLimit || QUIZ_TIME;
+    this.currentQuizMax = this.quizTime;
     this.quiz = new QuizManager(this.levelKey);
     this.chase = new ChaseSystem(this.cfg);
     this.score = 0; this.lives = MAX_LIVES; this.lane = 1; this.elapsed = 0;
@@ -29,6 +37,13 @@ export default class GameScene extends Phaser.Scene {
     this.shownLowLifeComment = false;
     this.shownDangerComment = false;
     this.tonoTimer = null;
+
+    // Power-up state
+    this.powerups = { fifty: 1, freeze: 0, skip: 0, double: 0 };
+    this.freezeLeft = 0;
+    this.doubleActive = false;
+    this.eliminatedOpts = new Set();
+    this.usedFiftyThisQ = false;
 
     this.teacherSide = 0.72;
     this.world = new RoadWorld(this, this.cfg);
@@ -57,10 +72,22 @@ export default class GameScene extends Phaser.Scene {
     }).setDepth(10).setScale(scaleAt(MC_Q) * 1.1);
 
     this.buildHud();
+    this.buildPowerupHud();
     this.buildQuizPanel();
 
     const kb = this.input.keyboard;
-    this.keys = kb.addKeys({ left: 'LEFT', right: 'RIGHT', up: 'UP', space: 'SPACE', w: 'W', f: 'F' });
+    this.keys = kb.addKeys({
+      left: 'LEFT',
+      right: 'RIGHT',
+      up: 'UP',
+      space: 'SPACE',
+      w: 'W',
+      f: 'F',
+      q: 'Q',
+      e: 'E',
+      r: 'R',
+      t: 'T',
+    });
     kb.on('keydown-ESC', () => this.pauseGame());
 
     kb.on('keydown', (event) => {
@@ -74,6 +101,8 @@ export default class GameScene extends Phaser.Scene {
       else if (k === 'D' || k === '4' || code === 'KeyD' || code === 'Digit4' || code === 'Numpad4') idx = 3;
 
       if (idx !== -1) {
+        if (this.current && this.current.kind === 'tf' && idx > 1) return;
+        if (this.eliminatedOpts.has(idx)) return;
         this.answer(idx);
       }
     });
@@ -116,6 +145,113 @@ export default class GameScene extends Phaser.Scene {
     this.refreshHud();
   }
 
+  buildPowerupHud() {
+    this.puSlots = {};
+    POWERUPS.forEach((p, idx) => {
+      const cx = 56 + idx * 86;
+      const cy = 236;
+      const w = 80, h = 58;
+      const c = this.add.container(cx, cy).setSize(w, h).setDepth(21);
+      const bg = this.add.graphics();
+      const keyT = text(this, -w / 2 + 7, -h / 2 + 5, p.shortcut, 12, hex(COLOR.yellow), {}, [0, 0]);
+      const cntT = text(this, w / 2 - 7, -h / 2 + 5, 'x0', 12, '#ffffff', {}, [1, 0]);
+      const lblT = text(this, 0, 10, `${p.icon} ${p.label}`, 13, '#ffffff');
+      c.add([bg, keyT, cntT, lblT]);
+      c.setInteractive({ useHandCursor: true });
+      c.on('pointerup', () => {
+        if (!this.scene.isPaused()) this.usePowerup(p.key);
+      });
+      this.puSlots[p.key] = { c, bg, cntT, lblT, def: p, w, h };
+    });
+    this.powerStatusT = text(this, 18, 274, '', 14, hex(COLOR.yellow), { stroke: '#07142f', strokeThickness: 3 }, [0, 0]).setDepth(21);
+    this.refreshPowerupHud();
+  }
+
+  refreshPowerupHud() {
+    if (!this.puSlots) return;
+    POWERUPS.forEach((p) => {
+      const slot = this.puSlots[p.key];
+      const count = this.powerups[p.key] || 0;
+      const active = (p.key === 'freeze' && this.freezeLeft > 0) || (p.key === 'double' && this.doubleActive);
+      const { bg, cntT, lblT, w, h } = slot;
+
+      bg.clear();
+      bg.fillStyle(active ? p.color : COLOR.navy, count > 0 || active ? 0.92 : 0.65)
+        .fillRoundedRect(-w / 2, -h / 2, w, h, 12);
+      bg.lineStyle(2, active ? COLOR.yellow : count > 0 ? p.color : 0x334155, 0.95)
+        .strokeRoundedRect(-w / 2, -h / 2, w, h, 12);
+
+      cntT.setText(`x${count}`).setColor(count > 0 ? hex(COLOR.yellow) : '#64748b');
+      lblT.setAlpha(count > 0 || active ? 1 : 0.45);
+    });
+
+    const notes = [];
+    if (this.freezeLeft > 0) notes.push(`❄️ BEKU ${this.freezeLeft.toFixed(1)}s`);
+    if (this.doubleActive) notes.push('⚡ SKOR x2 SIAP');
+    this.powerStatusT.setText(notes.join('   '));
+  }
+
+  grantRandomPowerup(sourceLabel) {
+    const pick = POWERUPS[Math.floor(Math.random() * POWERUPS.length)];
+    this.powerups[pick.key] = (this.powerups[pick.key] || 0) + 1;
+    this.refreshPowerupHud();
+    const msg = `${pick.icon} +1 ${pick.label} (${sourceLabel})`;
+    this.floatText(this.student.x, this.student.y - 185, msg, hex(COLOR.sky));
+  }
+
+  usePowerup(type) {
+    if (this.state !== 'asking' || this.scene.isPaused()) return;
+    if ((this.powerups[type] || 0) <= 0) {
+      Sfx.play('wrong');
+      this.floatText(210, 290, 'Stok power-up kosong!', '#94a3b8');
+      return;
+    }
+
+    if (type === 'fifty') {
+      if (this.current.kind === 'tf') {
+        this.floatText(1080, 290, '50/50 hanya untuk soal 4 pilihan!', hex(COLOR.sky));
+        return;
+      }
+      if (this.usedFiftyThisQ) return;
+      const wrongs = [0, 1, 2, 3].filter((k) => k !== this.current.answer).sort(() => Math.random() - 0.5).slice(0, 2);
+      wrongs.forEach((k) => {
+        this.eliminatedOpts.add(k);
+        this.btns[k].lock();
+        this.btns[k].paint(0x1e293b, '#64748b');
+        this.btns[k].setAlpha(0.35);
+      });
+      this.usedFiftyThisQ = true;
+      this.powerups.fifty--;
+      Sfx.play('book');
+      this.floatText(1080, 290, '✂ 50/50 Aktif!', hex(COLOR.sky));
+    } else if (type === 'freeze') {
+      if (this.freezeLeft > 0) return;
+      this.freezeLeft = 5;
+      this.powerups.freeze--;
+      Sfx.play('book');
+      this.floatText(1080, 75, '❄️ Timer Beku 5 Detik!', hex(COLOR.sky));
+    } else if (type === 'skip') {
+      this.powerups.skip--;
+      this.state = 'feedback';
+      this.freezeLeft = 0;
+      this.btns.forEach((b) => b.lock());
+      this.fbT.setText('⏭ Soal dilewati tanpa penalti!').setColor(hex(COLOR.sky));
+      Sfx.play('whoosh');
+      this.refreshPowerupHud();
+      if (this.quiz.done) return this.finish('win', 1200);
+      this.time.delayedCall(900, () => { if (this.state === 'feedback') this.nextQuestion(); });
+      return;
+    } else if (type === 'double') {
+      if (this.doubleActive) return;
+      this.doubleActive = true;
+      this.powerups.double--;
+      Sfx.play('combo');
+      this.floatText(1080, 290, '⚡ Skor Soal Berikutnya x2!', hex(COLOR.yellow));
+    }
+
+    this.refreshPowerupHud();
+  }
+
   buildTonoBubble() {
     this.tonoBubble = this.add.container(668, 134).setDepth(22).setAlpha(0);
     this.tonoBg = this.add.graphics();
@@ -153,7 +289,6 @@ export default class GameScene extends Phaser.Scene {
     this.tonoBg.clear();
     this.tonoBg.fillStyle(COLOR.navy, 0.94).fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 14);
     this.tonoBg.lineStyle(2.5, bCol, 0.95).strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 14);
-    // Segitiga kecil penunjuk arah
     this.tonoBg.fillStyle(COLOR.navy, 0.94).fillTriangle(-12, bh / 2 - 1, 12, bh / 2 - 1, 0, bh / 2 + 10);
     this.tonoBg.lineStyle(2, bCol, 0.95).lineBetween(-12, bh / 2, 0, bh / 2 + 10).lineBetween(12, bh / 2, 0, bh / 2 + 10);
 
@@ -197,7 +332,7 @@ export default class GameScene extends Phaser.Scene {
     this.qBoxG.lineStyle(2, 0x38bdf8, 0.7).strokeRoundedRect(x0 + 20, 96, 360, 160, 14);
 
     this.qT = text(this, x0 + 34, 110, '', 22, '#ffffff', { wordWrap: { width: 332 }, lineSpacing: 5 }, [0, 0]).setDepth(21);
-    text(this, x0 + 200, 276, '⌨ Tekan A, B, C, D atau 1 - 4 di keyboard', 15, hex(COLOR.sky), {}, [0.5, 0.5]).setDepth(21);
+    this.qHintT = text(this, x0 + 200, 276, '⌨ Tekan A, B, C, D atau 1 - 4 di keyboard', 15, hex(COLOR.sky), {}, [0.5, 0.5]).setDepth(21);
 
     this.btns = [0, 1, 2, 3].map((i) => button(this, x0 + 200, 336 + i * 88, 356, 76, '', () => this.answer(i), { size: 19 }).setDepth(21));
     this.fbT = text(this, x0 + 200, H - 34, '', 22, '#ffffff', { wordWrap: { width: 360 }, align: 'center' }).setDepth(21);
@@ -234,30 +369,26 @@ export default class GameScene extends Phaser.Scene {
     rG.fillStyle(0x0f172a, 0.95).fillRoundedRect(bx, by, bw, bh, 11);
     rG.lineStyle(2, col, 0.85).strokeRoundedRect(bx, by, bw, bh, 11);
 
-    // Garis progres pengejaran
     const fillW = Math.max(8, (bw * d) / 100);
     rG.fillStyle(col, 0.35).fillRoundedRect(bx, by, fillW, bh, 11);
 
-    // Posisi Ikon Siswa (Kanan) dan Guru (Kiri bergerak mendekat ke kanan)
     const teacherX = bx + bw - (bw * d) / 100;
     const studentX = bx + bw - 14;
-
-    // Ikon Siswa 🎓
     rG.fillStyle(COLOR.sky, 1).fillCircle(studentX, by + bh / 2, 8);
-    // Ikon Pak Tono 👨‍🏫 (Mendekati Siswa saat jarak mengecil)
     rG.fillStyle(COLOR.red, 1).fillCircle(Math.max(bx + 12, teacherX), by + bh / 2, 8);
 
     this.distT.setText(`Jarak Pak Tono: ${Math.ceil(d)} m`);
 
     // Timer Kuis
     const t = Math.max(0, this.timeLeft);
-    const tc = t > 5 ? COLOR.sky : COLOR.red;
-    const pulse = t <= 5 ? Math.abs(Math.sin(this.time.now / 100)) * 4 : 0;
+    const frozen = this.freezeLeft > 0;
+    const tc = frozen ? 0x38bdf8 : t > 5 ? COLOR.sky : COLOR.red;
+    const pulse = !frozen && t <= 5 ? Math.abs(Math.sin(this.time.now / 100)) * 4 : 0;
 
     this.timeG.clear();
     this.timeG.fillStyle(0x1e293b).fillRoundedRect(900, 62, 360, 14, 7);
-    this.timeG.fillStyle(tc, 0.95).fillRoundedRect(900, 62 - pulse / 2, Math.max(6, (360 * t) / this.quizTime), 14 + pulse, 7);
-    this.timeT.setText(String(Math.ceil(t))).setColor(hex(tc));
+    this.timeG.fillStyle(tc, 0.95).fillRoundedRect(900, 62 - pulse / 2, Math.max(6, (360 * t) / this.currentQuizMax), 14 + pulse, 7);
+    this.timeT.setText(frozen ? `❄️${Math.ceil(t)}` : String(Math.ceil(t))).setColor(hex(tc));
   }
 
   createBurst(x, y, color, count = 12) {
@@ -283,43 +414,88 @@ export default class GameScene extends Phaser.Scene {
   // ---------- Kuis ----------
   nextQuestion() {
     const q = this.quiz.next();
-    this.current = q; this.timeLeft = this.quizTime; this.state = 'asking';
-    this.qNumT.setText(`Pertanyaan ${q.number}/${q.total}`);
+    this.current = q;
+    this.state = 'asking';
+    this.eliminatedOpts.clear();
+    this.usedFiftyThisQ = false;
+
+    if (q.kind === 'tf') {
+      this.currentQuizMax = Math.min(this.quizTime, 8);
+      this.qNumT.setText(`⚡ KILAT ${q.number}/${q.total}`).setColor(hex(COLOR.yellow));
+      this.qHintT.setText('⌨ Tekan A (Benar) atau B (Salah) / 1 - 2');
+      this.btns[0].setVisible(true).setAlpha(1);
+      this.btns[0].setLabel('[A]  ✅ Benar');
+      this.btns[0].unlock();
+      this.btns[1].setVisible(true).setAlpha(1);
+      this.btns[1].setLabel('[B]  ❌ Salah');
+      this.btns[1].unlock();
+      this.btns[2].setVisible(false).lock();
+      this.btns[3].setVisible(false).lock();
+    } else {
+      this.currentQuizMax = this.quizTime;
+      this.qNumT.setText(`Pertanyaan ${q.number}/${q.total}`).setColor(hex(COLOR.sky));
+      this.qHintT.setText('⌨ Tekan A, B, C, D atau 1 - 4 di keyboard');
+      this.btns.forEach((b, i) => {
+        b.setVisible(true).setAlpha(1);
+        b.setLabel(`[${'ABCD'[i]}]  ${q.options[i]}`);
+        b.unlock();
+      });
+    }
+
+    this.timeLeft = this.currentQuizMax;
     this.qT.setText(q.text);
     this.fbT.setText('');
-    this.btns.forEach((b, i) => { b.setLabel(`[${'ABCD'[i]}]  ${q.options[i]}`); b.unlock(); });
   }
 
   answer(i) {
     if (this.state !== 'asking') return;
+    if (this.eliminatedOpts.has(i)) return;
     this.state = 'feedback';
+    this.freezeLeft = 0;
+
     const q = this.current, ok = i === q.answer;
     this.btns.forEach((b, k) => {
+      if (!b.visible) return;
       b.lock();
-      if (k === q.answer) b.paint(COLOR.green);
-      else if (k === i) b.paint(COLOR.red);
+      if (k === q.answer) {
+        b.setAlpha(1);
+        b.paint(COLOR.green);
+      } else if (k === i) {
+        b.paint(COLOR.red);
+      }
     });
 
     if (ok) {
       this.combo++;
       const bonus = this.combo >= 2 ? (this.combo - 1) * 30 : 0;
-      const pts = 100 + bonus;
+      const mult = this.doubleActive ? 2 : 1;
+      const pts = (100 + bonus) * mult;
+      const usedDouble = this.doubleActive;
+      this.doubleActive = false;
+
       this.score += pts;
       this.chase.push(this.cfg.push);
 
+      const doubleTag = usedDouble ? ' (⚡ x2!)' : '';
       if (this.combo >= 2) {
         Sfx.play('combo');
         this.floatText(1080, 290, `🔥 STREAK x${this.combo}! (+${pts})`, hex(COLOR.yellow));
-        this.fbT.setText(`Sempurna! +${pts} poin (Streak x${this.combo})`).setColor(hex(COLOR.green));
+        this.fbT.setText(`Sempurna! +${pts} poin${doubleTag} (Streak x${this.combo})`).setColor(hex(COLOR.green));
         this.student.updateNameTag(true);
       } else {
         Sfx.play('correct');
-        this.fbT.setText('Benar! +100 poin').setColor(hex(COLOR.green));
+        this.fbT.setText(`Benar! +${pts} poin${doubleTag}`).setColor(hex(COLOR.green));
+      }
+
+      // Hadiah power-up tiap kelipatan combo 2
+      if (this.combo >= 2 && this.combo % 2 === 0) {
+        this.grantRandomPowerup(`Combo x${this.combo}`);
       }
 
       this.createBurst(1080, 336 + i * 88, COLOR.green, 16);
     } else {
       this.combo = 0;
+      this.doubleActive = false;
       this.student.updateNameTag(false);
       this.lives = Math.max(0, this.lives - 1);
       this.chase.pull(this.cfg.pull);
@@ -330,6 +506,7 @@ export default class GameScene extends Phaser.Scene {
     }
 
     this.refreshHud();
+    this.refreshPowerupHud();
     if (this.lives <= 0) return this.finish('lives');
     if (this.quiz.done) return this.finish('win', 1600);
 
@@ -387,7 +564,13 @@ export default class GameScene extends Phaser.Scene {
     const dt = Math.min(delta / 1000, 0.05);
     if (this.state === 'ending') return;
     this.elapsed += dt;
-    this.chase.update(dt);
+
+    if (this.freezeLeft > 0) {
+      this.freezeLeft = Math.max(0, this.freezeLeft - dt);
+      this.refreshPowerupHud();
+    } else {
+      this.chase.update(dt);
+    }
 
     // Kontrol jalur dengan efek kemiringan karakter & suara whoosh
     const J = Phaser.Input.Keyboard.JustDown;
@@ -417,10 +600,12 @@ export default class GameScene extends Phaser.Scene {
       }
     }
 
-    // Putar arah hadap karakter (F)
-    if (J(this.keys.f)) {
-      this.toggleCharacterFacing();
-    }
+    // Putar arah hadap karakter (F) & Shortcut Power-Up (Q, E, R, T)
+    if (J(this.keys.f)) this.toggleCharacterFacing();
+    if (J(this.keys.q)) this.usePowerup('fifty');
+    if (J(this.keys.e)) this.usePowerup('freeze');
+    if (J(this.keys.r)) this.usePowerup('skip');
+    if (J(this.keys.t)) this.usePowerup('double');
 
     const currentSpeed = Math.min(0.5 + this.elapsed * 0.003, 0.85);
     this.world.update(dt, currentSpeed);
@@ -446,11 +631,10 @@ export default class GameScene extends Phaser.Scene {
     this.teacher.setAngry(this.chase.danger);
     this.teacher.tick(dt, rate);
 
-    // Cek tabrakan item rintangan / buku
+    // Cek tabrakan item rintangan / buku / orb power-up
     for (const type of this.world.check(this.lane)) {
       const hx = this.student.x, hy = this.student.y - 140 * this.student.scaleX;
       if (type === 'obs') {
-        // Melompati barikade rintangan!
         if (this.student.jumpY < -40) {
           if (this.student.isSalto) {
             this.score += 50;
@@ -475,6 +659,10 @@ export default class GameScene extends Phaser.Scene {
         Sfx.play('hit');
         this.createBurst(hx, hy, COLOR.red, 15);
         this.floatText(hx, hy, 'Tersandung!', hex(COLOR.red));
+      } else if (type === 'powerup') {
+        Sfx.play('combo');
+        this.createBurst(hx, hy, 0x38bdf8, 16);
+        this.grantRandomPowerup('Lintasan');
       } else {
         this.score += 10;
         Sfx.play('book');
@@ -504,7 +692,7 @@ export default class GameScene extends Phaser.Scene {
     this.particles.forEach((p) => {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vy += 220 * dt; // gravitasi
+      p.vy += 220 * dt;
       p.alpha -= dt * 1.4;
       if (p.alpha > 0) {
         pG.fillStyle(p.color, p.alpha).fillCircle(p.x, p.y, p.r);
@@ -512,8 +700,8 @@ export default class GameScene extends Phaser.Scene {
     });
     this.particles = this.particles.filter((p) => p.alpha > 0);
 
-    // Timer kuis countdown
-    if (this.state === 'asking') {
+    // Timer kuis countdown (jeda saat Freeze aktif)
+    if (this.state === 'asking' && this.freezeLeft <= 0) {
       this.timeLeft -= dt;
       if (this.timeLeft <= 0) { this.timeLeft = 0; this.answer(-1); }
     }

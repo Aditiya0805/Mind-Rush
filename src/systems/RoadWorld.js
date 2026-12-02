@@ -58,8 +58,13 @@ export default class RoadWorld {
   spawnItem() {
     const lanes = [0, 1, 2].sort(() => Math.random() - 0.5);
     const mk = (lane, type) => ({ lane, type, p: 0, alive: true, spin: 0 });
-    if (Math.random() < this.d.double) this.items.push(mk(lanes[0], 'obs'), mk(lanes[1], 'obs'));
-    else this.items.push(mk(lanes[0], Math.random() < 0.58 ? 'obs' : 'book'));
+    if (Math.random() < this.d.double) {
+      this.items.push(mk(lanes[0], 'obs'), mk(lanes[1], 'obs'));
+    } else {
+      const r = Math.random();
+      const type = r < 0.54 ? 'obs' : r < 0.84 ? 'book' : 'powerup';
+      this.items.push(mk(lanes[0], type));
+    }
   }
 
   check(lane) {
@@ -298,6 +303,23 @@ export default class RoadWorld {
       if (blink) {
         g.fillStyle(COLOR.yellow, 0.3).fillCircle(x, y - h - 14 * s, 18 * s);
       }
+    } else if (o.type === 'powerup') {
+      // Orb Power-Up Bercahaya (Cyan & Emas)
+      const floatY = y - (38 + 10 * Math.sin(this.time * 7 + o.lane)) * s;
+      const r = 24 * s;
+      g.fillStyle(0x000000, 0.25).fillEllipse(x, y, 60 * s, 12 * s);
+      g.fillStyle(0x38bdf8, 0.28 + 0.16 * Math.sin(this.time * 9)).fillCircle(x, floatY, r * 1.65);
+      g.fillStyle(0x0ea5e9, 0.95).fillCircle(x, floatY, r);
+      g.lineStyle(3 * s, COLOR.yellow, 0.95).strokeCircle(x, floatY, r);
+      // Simbol bintang / kilat di tengah orb
+      poly(g, COLOR.yellow, [
+        [x + 4 * s, floatY - r * 0.65],
+        [x - 7 * s, floatY + 2 * s],
+        [x + 1 * s, floatY + 2 * s],
+        [x - 4 * s, floatY + r * 0.65],
+        [x + 8 * s, floatY - 2 * s],
+        [x - 1 * s, floatY - 2 * s],
+      ], 1);
     } else {
       // Buku Pintar SDG 4: Mengambang, Berputar, & Memancarkan Aura Emas
       const floatY = y - (34 + 9 * Math.sin(this.time * 6 + o.lane * 2)) * s;
