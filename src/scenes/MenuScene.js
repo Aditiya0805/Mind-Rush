@@ -31,26 +31,33 @@ export default class MenuScene extends Phaser.Scene {
       });
     }
 
-    // Judul MIND RUSH bergaya arcade dinamis (italic + outline tebal + glow)
-    const sh1 = { shadow: { offsetX: 0, offsetY: 4, color: hex(COLOR.royal), blur: 20, fill: true } };
-    const sh2 = { shadow: { offsetX: 0, offsetY: 4, color: hex(COLOR.yellow), blur: 22, fill: true } };
-    const tMind = text(this, 76, 114, 'MIND', 108, '#e0f2fe', {
-      fontStyle: 'bold italic',
-      stroke: '#07142f',
-      strokeThickness: 12,
-      ...sh1,
-    }, [0, 0.5]).setAngle(-2);
+    // Judul MIND RUSH (aset ilustrasi logo PNG jika sudah dimuat, atau fallback teks arcade)
+    let logoTargets;
+    if (this.textures.exists('logo-mind-rush')) {
+      const logoImg = this.add.image(276, 152, 'logo-mind-rush').setScale(0.49).setDepth(6);
+      logoTargets = [logoImg];
+    } else {
+      const sh1 = { shadow: { offsetX: 0, offsetY: 4, color: hex(COLOR.royal), blur: 20, fill: true } };
+      const sh2 = { shadow: { offsetX: 0, offsetY: 4, color: hex(COLOR.yellow), blur: 22, fill: true } };
+      const tMind = text(this, 76, 114, 'MIND', 108, '#e0f2fe', {
+        fontStyle: 'bold italic',
+        stroke: '#07142f',
+        strokeThickness: 12,
+        ...sh1,
+      }, [0, 0.5]).setAngle(-2);
 
-    const tRush = text(this, 108, 214, 'RUSH', 108, hex(COLOR.yellow), {
-      fontStyle: 'bold italic',
-      stroke: '#07142f',
-      strokeThickness: 12,
-      ...sh2,
-    }, [0, 0.5]).setAngle(-2);
+      const tRush = text(this, 108, 214, 'RUSH', 108, hex(COLOR.yellow), {
+        fontStyle: 'bold italic',
+        stroke: '#07142f',
+        strokeThickness: 12,
+        ...sh2,
+      }, [0, 0.5]).setAngle(-2);
+      logoTargets = [tMind, tRush];
+    }
 
     // Efek mengambang hidup agar judul tidak kaku
     this.tweens.add({
-      targets: [tMind, tRush],
+      targets: logoTargets,
       y: '+=7',
       duration: 1900,
       yoyo: true,

@@ -21,8 +21,49 @@ const TIPS = [
   '💡 Tips: Tekan tombol F saat bermain untuk putar hadap karakter!',
 ];
 
+const ASSET_MANIFEST = [
+  ['bg-city-night', 'assets/bg-city-night.png'],
+  ['bg-game-sky', 'assets/bg-game-sky.png'],
+  ['bg-zone1', 'assets/bg-zone1-gerbang-sekolah.png'],
+  ['bg-zone2', 'assets/bg-zone2-jalan-guru.png'],
+  ['bg-zone3', 'assets/bg-zone3-pasar-kesetaraan.png'],
+  ['bg-zone4', 'assets/bg-zone4-menara-digital.png'],
+  ['bg-zone5', 'assets/bg-zone5-balai-kota.png'],
+  ['icon-mind-rush', 'assets/icon-mind-rush.png'],
+  ['logo-mind-rush', 'assets/logo-mind-rush.png'],
+];
+
 export default class SplashScene extends Phaser.Scene {
   constructor() { super('SplashScene'); }
+
+  preload() {
+    // Tampilkan bilah muat ringan selama aset gambar diunduh ke memori Phaser
+    const missing = ASSET_MANIFEST.filter(([key]) => !this.textures.exists(key));
+    if (missing.length === 0) return;
+
+    this._preBg = this.add.graphics().setDepth(50);
+    this._preT = text(this, W / 2, H / 2 - 22, 'Menyiapkan aset Kota Aksara...', 18, hex(COLOR.sky)).setDepth(51);
+
+    const drawPre = (v) => {
+      if (!this._preBg) return;
+      this._preBg.clear();
+      this._preBg.fillStyle(0x07142f, 1).fillRect(0, 0, W, H);
+      this._preBg.fillStyle(0x0f172a, 0.95).fillRoundedRect(W / 2 - 200, H / 2 + 4, 400, 16, 8);
+      this._preBg.fillStyle(0x38bdf8, 0.95).fillRoundedRect(W / 2 - 197, H / 2 + 7, Math.max(10, 394 * v), 10, 5);
+    };
+    drawPre(0);
+
+    const cleanup = () => {
+      this.load.off('progress', drawPre);
+      if (this._preBg) { this._preBg.destroy(); this._preBg = null; }
+      if (this._preT) { this._preT.destroy(); this._preT = null; }
+    };
+    this.load.on('progress', drawPre);
+    this.load.once('complete', cleanup);
+    this.events.once('create', cleanup);
+
+    missing.forEach(([key, path]) => this.load.image(key, path));
+  }
 
   create() {
     this.done = false;
@@ -54,10 +95,18 @@ export default class SplashScene extends Phaser.Scene {
     // 1. Badge SDG 4 di atas
     this.badge = this.add.container(W / 2, 42).setDepth(10).setAlpha(0);
     const badgeBg = this.add.graphics();
-    badgeBg.fillStyle(COLOR.navy, 0.9).fillRoundedRect(-175, -18, 350, 36, 18);
-    badgeBg.lineStyle(2, COLOR.sky, 0.9).strokeRoundedRect(-175, -18, 350, 36, 18);
-    const badgeT = text(this, 0, 0, '🎓 GAME EDUKASI • SDG 4', 17, hex(COLOR.sky));
-    this.badge.add([badgeBg, badgeT]);
+    const hasIcon = this.textures.exists('icon-mind-rush');
+    const bw = hasIcon ? 386 : 350;
+    badgeBg.fillStyle(COLOR.navy, 0.9).fillRoundedRect(-bw / 2, -18, bw, 36, 18);
+    badgeBg.lineStyle(2, COLOR.sky, 0.9).strokeRoundedRect(-bw / 2, -18, bw, 36, 18);
+    if (hasIcon) {
+      const iconImg = this.add.image(-bw / 2 + 24, 0, 'icon-mind-rush').setDisplaySize(26, 26);
+      const badgeT = text(this, 14, 0, 'GAME EDUKASI • SDG 4', 17, hex(COLOR.sky));
+      this.badge.add([badgeBg, iconImg, badgeT]);
+    } else {
+      const badgeT = text(this, 0, 0, '🎓 GAME EDUKASI • SDG 4', 17, hex(COLOR.sky));
+      this.badge.add([badgeBg, badgeT]);
+    }
 
     this.tweens.add({
       targets: this.badge,
@@ -67,42 +116,58 @@ export default class SplashScene extends Phaser.Scene {
       ease: 'Quad.easeOut',
     });
 
-    // 2. Judul MIND RUSH bergaya arcade dinamis (italic + outline tebal + glow)
-    const sh1 = { shadow: { offsetX: 0, offsetY: 4, color: hex(COLOR.royal), blur: 22, fill: true } };
-    const sh2 = { shadow: { offsetX: 0, offsetY: 4, color: hex(COLOR.yellow), blur: 24, fill: true } };
+    // 2. Judul MIND RUSH (aset logo PNG atau fallback teks arcade)
+    if (this.textures.exists('logo-mind-rush')) {
+      this.heroLogo = this.add.image(W / 2, 212, 'logo-mind-rush').setDepth(10).setScale(0.18).setAlpha(0);
+      this.tweens.add({
+        targets: this.heroLogo,
+        alpha: 1,
+        scale: 0.54,
+        duration: 680,
+        ease: 'Back.easeOut',
+        onComplete: () => {
+          if (this.done) return;
+          this.spawnBurst(W / 2, 212, 26);
+          this.cameras.main.shake(120, 0.004);
+        },
+      });
+    } else {
+      const sh1 = { shadow: { offsetX: 0, offsetY: 4, color: hex(COLOR.royal), blur: 22, fill: true } };
+      const sh2 = { shadow: { offsetX: 0, offsetY: 4, color: hex(COLOR.yellow), blur: 24, fill: true } };
 
-    this.tMind = text(this, -260, 152, 'MIND', 112, '#e0f2fe', {
-      fontStyle: 'bold italic',
-      stroke: '#07142f',
-      strokeThickness: 12,
-      ...sh1,
-    }).setDepth(10).setAngle(-2);
-    this.tRush = text(this, W + 260, 256, 'RUSH', 112, hex(COLOR.yellow), {
-      fontStyle: 'bold italic',
-      stroke: '#07142f',
-      strokeThickness: 12,
-      ...sh2,
-    }).setDepth(10).setAngle(-2);
+      this.tMind = text(this, -260, 152, 'MIND', 112, '#e0f2fe', {
+        fontStyle: 'bold italic',
+        stroke: '#07142f',
+        strokeThickness: 12,
+        ...sh1,
+      }).setDepth(10).setAngle(-2);
+      this.tRush = text(this, W + 260, 256, 'RUSH', 112, hex(COLOR.yellow), {
+        fontStyle: 'bold italic',
+        stroke: '#07142f',
+        strokeThickness: 12,
+        ...sh2,
+      }).setDepth(10).setAngle(-2);
 
-    this.tweens.add({
-      targets: this.tMind,
-      x: W / 2,
-      duration: 650,
-      ease: 'Back.easeOut',
-    });
+      this.tweens.add({
+        targets: this.tMind,
+        x: W / 2,
+        duration: 650,
+        ease: 'Back.easeOut',
+      });
 
-    this.tweens.add({
-      targets: this.tRush,
-      x: W / 2,
-      duration: 650,
-      delay: 140,
-      ease: 'Back.easeOut',
-      onComplete: () => {
-        if (this.done) return;
-        this.spawnBurst(W / 2, 210, 26);
-        this.cameras.main.shake(120, 0.004);
-      },
-    });
+      this.tweens.add({
+        targets: this.tRush,
+        x: W / 2,
+        duration: 650,
+        delay: 140,
+        ease: 'Back.easeOut',
+        onComplete: () => {
+          if (this.done) return;
+          this.spawnBurst(W / 2, 210, 26);
+          this.cameras.main.shake(120, 0.004);
+        },
+      });
+    }
 
     // Tagline
     this.tagline = text(this, W / 2, 352, '⚡ THINK FAST. ANSWER SMART. ⚡', 22, hex(COLOR.sky), {

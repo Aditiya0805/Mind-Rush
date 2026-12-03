@@ -37,6 +37,15 @@ const poly = (g, c, pts, a = 1) => {
 export default class RoadWorld {
   constructor(scene, diff) {
     this.d = diff;
+    this.hasBg = Boolean(scene.textures && scene.textures.exists('bg-game-sky'));
+    if (this.hasBg) {
+      const tex = scene.textures.get('bg-game-sky');
+      if (!tex.has('sky')) tex.add('sky', 0, 0, 76, W, 375);
+      if (!tex.has('grass')) tex.add('grass', 0, 0, 453, W, 267);
+      this.skyImg = scene.add.image(0, 0, 'bg-game-sky', 'sky').setOrigin(0, 0).setDisplaySize(W, HY).setDepth(-9);
+      this.grassImg = scene.add.image(0, HY, 'bg-game-sky', 'grass').setOrigin(0, 0).setDisplaySize(W, BY - HY).setDepth(-8);
+    }
+
     this.g = scene.add.graphics().setDepth(0);
     this.off = 0;
     this.time = 0;
@@ -146,66 +155,78 @@ export default class RoadWorld {
     const g = this.g;
     g.clear();
 
-    // 1. Langit malam senja seluruh lebar kanvas (termasuk di balik panel kaca kanan)
-    const sh = HY / SKY_BANDS.length;
-    SKY_BANDS.forEach((col, idx) => {
-      g.fillStyle(col, 1).fillRect(0, idx * sh, W, sh + 2);
-    });
+    if (this.hasBg) {
+      // Kilauan bintang & bulan sabit halus di atas ilustrasi langit bg-game-sky
+      for (const st of this.stars) {
+        const a = 0.25 + 0.6 * Math.abs(Math.sin(this.time * 1.8 + st.phase));
+        g.fillStyle(0xffffff, a).fillCircle(st.x, st.y, st.r);
+      }
+      const mx = 590, my = 68;
+      g.fillStyle(0xfef08a, 0.1).fillCircle(mx, my, 36);
+      g.fillStyle(0xfef9c3, 0.92).fillCircle(mx, my, 14);
+      g.fillStyle(0x0b1f4d, 0.95).fillCircle(mx + 5, my - 3, 12);
+    } else {
+      // 1. Langit malam senja seluruh lebar kanvas (mode fallback vektor)
+      const sh = HY / SKY_BANDS.length;
+      SKY_BANDS.forEach((col, idx) => {
+        g.fillStyle(col, 1).fillRect(0, idx * sh, W, sh + 2);
+      });
 
-    // Bintang berkilau
-    for (const st of this.stars) {
-      const a = 0.32 + 0.6 * Math.abs(Math.sin(this.time * 1.8 + st.phase));
-      g.fillStyle(0xffffff, a).fillCircle(st.x, st.y, st.r);
-    }
+      // Bintang berkilau
+      for (const st of this.stars) {
+        const a = 0.32 + 0.6 * Math.abs(Math.sin(this.time * 1.8 + st.phase));
+        g.fillStyle(0xffffff, a).fillCircle(st.x, st.y, st.r);
+      }
 
-    // Bulan sabit halus di tengah-kanan langit terbuka
-    const mx = 590, my = 72;
-    g.fillStyle(0xfef08a, 0.08).fillCircle(mx, my, 42);
-    g.fillStyle(0xfef08a, 0.16).fillCircle(mx, my, 27);
-    g.fillStyle(0xfef9c3, 0.94).fillCircle(mx, my, 16);
-    g.fillStyle(0x132c62, 1).fillCircle(mx + 6, my - 4, 14);
+      // Bulan sabit halus di tengah-kanan langit terbuka
+      const mx = 590, my = 72;
+      g.fillStyle(0xfef08a, 0.08).fillCircle(mx, my, 42);
+      g.fillStyle(0xfef08a, 0.16).fillCircle(mx, my, 27);
+      g.fillStyle(0xfef9c3, 0.94).fillCircle(mx, my, 16);
+      g.fillStyle(0x132c62, 1).fillCircle(mx + 6, my - 4, 14);
 
-    // Awan malam dengan rim kilau tipis
-    this.clouds.forEach((c) => {
-      g.fillStyle(0xfde68a, 0.12)
-        .fillRoundedRect(c.x - 2, c.y + 3, c.w + 4, c.h, c.h / 2)
-        .fillCircle(c.x + c.w * 0.34, c.y - c.h * 0.16, c.h * 0.58)
-        .fillCircle(c.x + c.w * 0.65, c.y - c.h * 0.06, c.h * 0.46);
-      g.fillStyle(0x172b58, 0.88)
-        .fillRoundedRect(c.x, c.y, c.w, c.h, c.h / 2)
-        .fillCircle(c.x + c.w * 0.34, c.y - c.h * 0.12, c.h * 0.54)
-        .fillCircle(c.x + c.w * 0.65, c.y - c.h * 0.02, c.h * 0.42);
-    });
+      // Awan malam dengan rim kilau tipis
+      this.clouds.forEach((c) => {
+        g.fillStyle(0xfde68a, 0.12)
+          .fillRoundedRect(c.x - 2, c.y + 3, c.w + 4, c.h, c.h / 2)
+          .fillCircle(c.x + c.w * 0.34, c.y - c.h * 0.16, c.h * 0.58)
+          .fillCircle(c.x + c.w * 0.65, c.y - c.h * 0.06, c.h * 0.46);
+        g.fillStyle(0x172b58, 0.88)
+          .fillRoundedRect(c.x, c.y, c.w, c.h, c.h / 2)
+          .fillCircle(c.x + c.w * 0.34, c.y - c.h * 0.12, c.h * 0.54)
+          .fillCircle(c.x + c.w * 0.65, c.y - c.h * 0.02, c.h * 0.42);
+      });
 
-    // 2. Siluet Kota Aksara di cakrawala
-    g.fillStyle(0x0b1c40, 0.88);
-    SKYLINE_FAR.forEach(([x, w, h]) => {
-      g.fillRect(x, HY - h, w, h);
-      g.fillStyle(0x1e3a8a, 0.6).fillRect(x, HY - h, w, 3);
+      // 2. Siluet Kota Aksara di cakrawala
       g.fillStyle(0x0b1c40, 0.88);
-    });
+      SKYLINE_FAR.forEach(([x, w, h]) => {
+        g.fillRect(x, HY - h, w, h);
+        g.fillStyle(0x1e3a8a, 0.6).fillRect(x, HY - h, w, 3);
+        g.fillStyle(0x0b1c40, 0.88);
+      });
 
-    const cityColors = [0x142b5b, 0x18346e, 0x122652];
-    SKYLINE_NEAR.forEach(([x, w, h], i) => {
-      const col = cityColors[i % cityColors.length];
-      g.fillStyle(col, 0.96).fillRect(x, HY - h, w, h);
-      g.fillStyle(0x38bdf8, 0.35).fillRect(x, HY - h, w, 2);
-      for (let wy = HY - h + 8; wy < HY - 6; wy += 12) {
-        for (let wx = x + 6; wx < x + w - 7; wx += 10) {
-          const hash = (wx * 3 + wy * 5 + i) % 5;
-          if (hash === 0 || hash === 2) {
-            g.fillStyle(hash === 0 ? 0xfacc15 : 0x38bdf8, 0.86).fillRect(wx, wy, 4, 6);
+      const cityColors = [0x142b5b, 0x18346e, 0x122652];
+      SKYLINE_NEAR.forEach(([x, w, h], i) => {
+        const col = cityColors[i % cityColors.length];
+        g.fillStyle(col, 0.96).fillRect(x, HY - h, w, h);
+        g.fillStyle(0x38bdf8, 0.35).fillRect(x, HY - h, w, 2);
+        for (let wy = HY - h + 8; wy < HY - 6; wy += 12) {
+          for (let wx = x + 6; wx < x + w - 7; wx += 10) {
+            const hash = (wx * 3 + wy * 5 + i) % 5;
+            if (hash === 0 || hash === 2) {
+              g.fillStyle(hash === 0 ? 0xfacc15 : 0x38bdf8, 0.86).fillRect(wx, wy, 4, 6);
+            }
           }
         }
-      }
-    });
+      });
 
-    // 3. Padang Rumput Hijau Malam (membentang penuh 0..W)
-    const grassBands = [0x1b4527, 0x22562d, 0x2a6632, 0x317436, 0x38813a, 0x3e8d3d];
-    const gh = (BY - HY) / grassBands.length;
-    grassBands.forEach((col, idx) => {
-      g.fillStyle(col, 1).fillRect(0, HY + idx * gh, W, gh + 2);
-    });
+      // 3. Padang Rumput Hijau Malam (membentang penuh 0..W)
+      const grassBands = [0x1b4527, 0x22562d, 0x2a6632, 0x317436, 0x38813a, 0x3e8d3d];
+      const gh = (BY - HY) / grassBands.length;
+      grassBands.forEach((col, idx) => {
+        g.fillStyle(col, 1).fillRect(0, HY + idx * gh, W, gh + 2);
+      });
+    }
 
     // Jalur tepi trotoar abu-abu ramping
     const e = (m, q) => laneW(q) * m;

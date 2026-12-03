@@ -30,11 +30,19 @@ export default class StoryScene extends Phaser.Scene {
 
     this.cameras.main.fadeIn(350, 7, 20, 47);
 
-    // 1. Latar Kota Aksara sesuai suasana zona
-    drawCityBackdrop(this);
+    // 1. Latar Zona Kota Aksara (aset PNG khusus zona jika dimuat, atau fallback vektor)
     const mood = this.story.mood;
     const isLit = this.mode === 'outro';
-    this.add.rectangle(W / 2, H / 2, W, H, mood.tint, isLit ? mood.tintAlpha * 0.48 : mood.tintAlpha * 0.85).setDepth(-5);
+    const zoneKey = `bg-zone${this.levelCfg.number}`;
+    this.hasZoneArt = this.textures.exists(zoneKey);
+
+    if (this.hasZoneArt) {
+      this.add.image(W / 2, H / 2, zoneKey).setDisplaySize(W, H).setDepth(-10);
+      this.add.rectangle(W / 2, H / 2, W, H, mood.tint, isLit ? 0.06 : 0.34).setDepth(-5);
+    } else {
+      drawCityBackdrop(this);
+      this.add.rectangle(W / 2, H / 2, W, H, mood.tint, isLit ? mood.tintAlpha * 0.48 : mood.tintAlpha * 0.85).setDepth(-5);
+    }
 
     // Latar tengah panggung (gerbang sekolah / pasar / menara / balai kota + teras jalan)
     this.stageG = this.add.graphics().setDepth(-2);
@@ -70,13 +78,15 @@ export default class StoryScene extends Phaser.Scene {
     }).setDepth(15);
 
     // 3. Karakter Pembicara di atas teras panggung
-    this.student = new Student(this, 245, 434, {
+    const stuBaseY = this.hasZoneArt ? 446 : 434;
+    const teaBaseY = this.hasZoneArt ? 450 : 440;
+    this.student = new Student(this, 245, stuBaseY, {
       name: Storage.getPlayerName(),
       gender: Storage.getGender(),
       facing: 'front',
     }).setScale(1.26).setDepth(6);
 
-    this.teacher = new Teacher(this, 1020, 440).setScale(1.26).setDepth(6);
+    this.teacher = new Teacher(this, 1020, teaBaseY).setScale(1.26).setDepth(6);
 
     // 4. Kotak Dialog Kaca Buram dengan Neon Cyan Glow
     const boxX = 76, boxY = 460, boxW = 1128, boxH = 232;
@@ -130,14 +140,24 @@ export default class StoryScene extends Phaser.Scene {
     this.showBeat(0);
   }
 
-  // Menggambar pagar, gerbang, menara, pasar, atau balai kota sesuai level & status menyala.
+  // Menggambar pagar, gerbang, menara, pasar, atau balai kota (atau bayangan pijakan pada ilustrasi zona).
   drawStageScenery(time) {
     const g = this.stageG;
     g.clear();
     const isLit = this.mode === 'outro';
     const num = this.levelCfg.number;
 
-    // Lantai trotoar / teras kota di bawah kaki karakter
+    if (this.hasZoneArt) {
+      // Bayangan karakter menyatu di teras batu ilustrasi
+      g.fillStyle(0x020617, 0.42).fillEllipse(245, 452, 82, 18);
+      g.fillStyle(0x020617, 0.42).fillEllipse(1020, 456, 94, 20);
+      if (isLit) {
+        g.fillStyle(COLOR.yellow, 0.08).fillEllipse(W / 2, 260, 760, 240);
+      }
+      return;
+    }
+
+    // Lantai trotoar / teras kota di bawah kaki karakter (mode fallback vektor)
     g.fillStyle(0x0f1c3a, 0.88).fillRect(0, 428, W, 292);
     g.fillStyle(0x334155, 0.9).fillRect(0, 426, W, 6);
     g.fillStyle(0x1e293b, 0.6).fillRect(0, 432, W, 38);
@@ -240,19 +260,21 @@ export default class StoryScene extends Phaser.Scene {
     this.speakerBg.lineStyle(2, borderCol, 0.95).strokeRoundedRect(106, 440, bw, 38, 19);
 
     // Highlight potret pembicara secara halus
+    const stuY = this.hasZoneArt ? 446 : 434;
+    const teaY = this.hasZoneArt ? 450 : 440;
     this.tweens.killTweensOf(this.student);
     this.tweens.killTweensOf(this.teacher);
     if (beat.speaker === 'student') {
-      this.tweens.add({ targets: this.student, alpha: 1, scale: 1.32, y: 428, duration: 240, ease: 'Back.easeOut' });
-      this.tweens.add({ targets: this.teacher, alpha: 0.48, scale: 1.2, y: 440, duration: 240 });
+      this.tweens.add({ targets: this.student, alpha: 1, scale: 1.32, y: stuY - 6, duration: 240, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: this.teacher, alpha: 0.48, scale: 1.2, y: teaY, duration: 240 });
       this.student.updateNameTag(true);
     } else if (beat.speaker === 'teacher') {
-      this.tweens.add({ targets: this.teacher, alpha: 1, scale: 1.32, y: 434, duration: 240, ease: 'Back.easeOut' });
-      this.tweens.add({ targets: this.student, alpha: 0.52, scale: 1.2, y: 434, duration: 240 });
+      this.tweens.add({ targets: this.teacher, alpha: 1, scale: 1.32, y: teaY - 6, duration: 240, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: this.student, alpha: 0.52, scale: 1.2, y: stuY, duration: 240 });
       this.student.updateNameTag(false);
     } else {
-      this.tweens.add({ targets: this.student, alpha: 0.85, scale: 1.24, y: 434, duration: 240 });
-      this.tweens.add({ targets: this.teacher, alpha: 0.85, scale: 1.24, y: 440, duration: 240 });
+      this.tweens.add({ targets: this.student, alpha: 0.85, scale: 1.24, y: stuY, duration: 240 });
+      this.tweens.add({ targets: this.teacher, alpha: 0.85, scale: 1.24, y: teaY, duration: 240 });
       this.student.updateNameTag(false);
     }
 
@@ -329,7 +351,7 @@ export default class StoryScene extends Phaser.Scene {
     const isLit = this.mode === 'outro';
     if (!isLit) {
       const swayY = Math.sin(time / 700) * 26;
-      const sx = 948, sy = 338;
+      const sx = 948, sy = this.hasZoneArt ? 348 : 338;
       // Gagang senter kecil di tangan kiri Pak Tono
       bG.fillStyle(0x334155).fillRoundedRect(sx - 10, sy - 6, 22, 12, 4);
       bG.fillStyle(0xfef08a).fillCircle(sx - 10, sy, 6);
